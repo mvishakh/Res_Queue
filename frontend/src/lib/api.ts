@@ -32,7 +32,7 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 export async function api<T>(
   path: string,
-  options: { method?: string; body?: unknown; form?: FormData; auth?: boolean } = {},
+  options: { method?: string; body?: unknown; form?: FormData; auth?: boolean; timeoutMs?: number } = {},
 ): Promise<T> {
   const headers: Record<string, string> = options.auth === false ? {} : await authHeaders()
   let body: BodyInit | undefined
@@ -43,10 +43,15 @@ export async function api<T>(
   }
 
   let response: Response
+  const controller = options.timeoutMs ? new AbortController() : undefined
+  const timer = controller ? setTimeout(() => controller.abort(), options.timeoutMs) : undefined
   try {
-    response = await fetch(`${API_URL}/api${path}`, { method: options.method ?? 'GET', headers, body })
+    response = await fetch(`${API_URL}/api${path}`, { method: options.method ?? 'GET', headers, body, signal: controller?.signal })
   } catch {
+    if (controller?.signal.aborted) throw new ApiError(0, 'timeout', 'The Smart Queue server took too long to respond.')
     throw new ApiError(0, 'network_error', 'Cannot reach the Smart Queue server. Check your connection.')
+  } finally {
+    clearTimeout(timer)
   }
 
   if (response.status === 204) return undefined as T

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Minus, Plus } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { Button, ErrorBanner, Field, FullPageMessage, Input, Spinner } from '../components/ui'
 import { api, ApiError, errorMessage } from '../lib/api'
@@ -16,10 +16,18 @@ export function JoinPage() {
   const storageKey = `smartqueue.joined.${code}`
   const info = useQuery({
     queryKey: ['join-info', code],
-    queryFn: () => api<PublicJoinInfo>(`/public/join/${encodeURIComponent(code)}`, { auth: false }),
+    // The API may be waking from idle (free hosting plans take up to about a minute), so allow
+    // a long wait rather than spinning forever, then offer a retry.
+    queryFn: () => api<PublicJoinInfo>(`/public/join/${encodeURIComponent(code)}`, { auth: false, timeoutMs: 75_000 }),
     // Retry network/server hiccups once; an unknown or replaced code (404) is final.
     retry: (count, error) => !(error instanceof ApiError && error.status > 0 && error.status < 500) && count < 1,
   })
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!info.isLoading) return
+    const t = setTimeout(() => setSlow(true), 5000)
+    return () => clearTimeout(t)
+  }, [info.isLoading])
   const [result, setResult] = useState<PublicJoinResult | null>(() => {
     try {
       const saved = sessionStorage.getItem(storageKey)
@@ -42,9 +50,22 @@ export function JoinPage() {
     },
   })
 
-  if (info.isLoading) return <FullPageMessage><Spinner label="Loading…" /></FullPageMessage>
-  if (info.error || !info.data)
+  if (info.isLoading)
+    return (
+      <FullPageMessage>
+        <Spinner label="Loading…" />
+        {slow && <p className="mt-3">Connecting to the restaurant — this can take up to a minute. Please keep this page open.</p>}
+      </FullPageMessage>
+    )
+  if (info.error instanceof ApiError && info.error.status === 404)
     return <FullPageMessage title="This QR code isn't valid">Please ask the restaurant staff to add you to the waiting list.</FullPageMessage>
+  if (info.error || !info.data)
+    return (
+      <FullPageMessage title="Couldn't connect">
+        <p>We couldn't reach the restaurant's waiting list. Check your internet connection and try again.</p>
+        <Button className="mt-4" onClick={() => void info.refetch()} loading={info.isFetching}>Try again</Button>
+      </FullPageMessage>
+    )
 
   const max = info.data.max_party_size
   const setSize = (n: number) => setForm((f) => ({ ...f, party_size: Math.min(max, Math.max(1, n)) }))

@@ -89,4 +89,15 @@ describe('QR join page', () => {
     renderJoin('old-code')
     expect(await screen.findByRole('heading', { name: "This QR code isn't valid" })).toBeInTheDocument()
   })
+
+  it('offers a retry when the server cannot be reached instead of calling the code invalid', async () => {
+    const timeout = new ApiError(0, 'timeout', 'The Smart Queue server took too long to respond.')
+    apiMock.mockRejectedValueOnce(timeout).mockRejectedValueOnce(timeout).mockResolvedValue(INFO)
+    renderJoin()
+    expect(await screen.findByRole('heading', { name: "Couldn't connect" }, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText("This QR code isn't valid")).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByLabelText('Your name')).toBeInTheDocument()
+    expect(apiMock).toHaveBeenCalledWith('/public/join/resq', expect.objectContaining({ auth: false, timeoutMs: 75_000 }))
+  })
 })
