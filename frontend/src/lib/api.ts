@@ -63,4 +63,20 @@ export async function api<T>(
   return data as T
 }
 
-export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')
+/** Authenticated GET of a binary/text file (e.g. QR images), scoped like `api`. */
+export async function apiFile(path: string): Promise<Blob> {
+  const headers = await authHeaders()
+  let response: Response
+  try {
+    response = await fetch(`${API_URL}/api${path}`, { headers })
+  } catch {
+    throw new ApiError(0, 'network_error', 'Cannot reach the Smart Queue server. Check your connection.')
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new ApiError(response.status, data?.error?.code ?? 'error', data?.error?.message ?? `Request failed (${response.status})`)
+  }
+  return response.blob()
+}
+
+export const errorMessage =(e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')

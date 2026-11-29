@@ -17,7 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAt, Timestamps, UUIDPrimaryKey, pg_enum
-from app.models.enums import QueueStatus
+from app.models.enums import QueueStatus, RegistrationSource
 
 
 class Customer(UUIDPrimaryKey, Timestamps, Base):
@@ -84,6 +84,12 @@ class QueueEntry(UUIDPrimaryKey, CreatedAt, Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancellation_reason: Mapped[str | None] = mapped_column(String(255))
+    registration_source: Mapped[RegistrationSource] = mapped_column(
+        pg_enum(RegistrationSource, "registration_source"),
+        nullable=False,
+        default=RegistrationSource.STAFF,
+        server_default=RegistrationSource.STAFF.value,
+    )
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_profiles.id", ondelete="SET NULL"))
     cancelled_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_profiles.id", ondelete="SET NULL"))
 

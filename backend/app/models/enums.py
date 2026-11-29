@@ -46,6 +46,11 @@ class DietaryType(StrEnum):
     NON_VEG = "NON_VEG"
 
 
+class RegistrationSource(StrEnum):
+    STAFF = "STAFF"  # entered by a Queue Manager at the desk
+    QR_SELF = "QR_SELF"  # customer scanned the restaurant's QR code and registered themselves
+
+
 class MessageType(StrEnum):
     MENU = "MENU"
     TABLE_READY = "TABLE_READY"

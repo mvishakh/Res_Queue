@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -24,6 +24,19 @@ class Restaurant(UUIDPrimaryKey, Timestamps, Base):
     logo_url: Mapped[str | None] = mapped_column(Text)
     menu_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     menu_intro: Mapped[str | None] = mapped_column(Text)
+    # Public self-registration link: {PUBLIC_APP_URL}/join/<join_code>. Starts as the slug and
+    # is deliberately independent of it afterwards, so printed QR codes keep working when the
+    # slug changes. Only an explicit "generate new link" replaces it.
+    join_code: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+        unique=True,
+        default=lambda ctx: ctx.get_current_parameters()["slug"],
+    )
+    join_code_updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    public_join_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
 
 
 class StaffProfile(CreatedAt, Base):

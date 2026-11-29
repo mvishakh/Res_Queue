@@ -4,12 +4,14 @@ import { FullPageMessage } from './components/ui'
 import { QueueManagerLayout } from './layouts/QueueManagerLayout'
 import { WaiterLayout } from './layouts/WaiterLayout'
 import { LoginPage } from './pages/LoginPage'
+import { JoinPage } from './pages/JoinPage'
 import { PublicMenuPage } from './pages/PublicMenuPage'
 import { AllocationsPage } from './pages/manager/AllocationsPage'
 import { AnalyticsPage } from './pages/manager/AnalyticsPage'
 import { CustomersPage } from './pages/manager/CustomersPage'
 import { DashboardPage } from './pages/manager/DashboardPage'
 import { MenuPage } from './pages/manager/MenuPage'
+import { QrCodePage } from './pages/manager/QrCodePage'
 import { RegisterPage } from './pages/manager/RegisterPage'
 import { SettingsPage } from './pages/manager/SettingsPage'
 import { TablesPage } from './pages/manager/TablesPage'
@@ -20,11 +22,13 @@ import { WaiterAvailabilityPage, WaiterProfilePage, WaiterTablesPage, WaiterUpda
  * One application, exactly two staff dashboards:
  *   /manager/*  Dashboard 1 — Queue Manager (Queue Managers, Owners/Administrators)
  *   /waiter/*   Dashboard 2 — Waiter
- * plus the shared login and the public digital menu page (not a dashboard).
+ * plus the shared login, the public digital menu page and the public QR join page (neither is a dashboard).
  */
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   { path: '/menu/:slug', element: <PublicMenuPage /> },
+  // Public QR self-registration landing page (one form + confirmation; not a dashboard)
+  { path: '/join/:code', element: <JoinPage /> },
   { path: '/', element: <RequireAuth><RoleRedirect /></RequireAuth> },
   {
     path: '/manager',
@@ -40,6 +44,7 @@ export const routes: RouteObject[] = [
       { path: 'tables', element: <TablesPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'menu', element: <MenuPage /> },
+      { path: 'qr-code', element: <QrCodePage /> },
       { path: 'allocations', element: <AllocationsPage /> },
       { path: 'analytics', element: <AnalyticsPage /> },
       { path: 'settings', element: <RequireOwner><SettingsPage /></RequireOwner> },

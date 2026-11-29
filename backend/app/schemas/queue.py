@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.enums import MessageStatus, MessageType, QueueStatus
+from app.models.enums import MessageStatus, MessageType, QueueStatus, RegistrationSource
 
 
 class QueueRegistrationIn(BaseModel):
@@ -63,6 +63,7 @@ class QueueEntryOut(BaseModel):
     party_size: int
     notes: str | None
     status: QueueStatus
+    registration_source: RegistrationSource
     arrived_at: datetime
     assigned_at: datetime | None
     completed_at: datetime | None

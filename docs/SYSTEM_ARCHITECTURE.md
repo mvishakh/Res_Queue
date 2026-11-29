@@ -47,6 +47,8 @@
 
 After commit it enqueues the Celery task. Realtime then updates every Queue Manager screen.
 
+**QR self-registration.** The guest scans the restaurant's QR code (rendered by FastAPI with `segno` from `{PUBLIC_APP_URL}/join/<join_code>`) and submits name, WhatsApp number and party size to `POST /api/public/join/{join_code}`. It runs the exact same registration transaction as staff registration (entry marked `QR_SELF`) and returns only the guest's own queue number. Safeguards: per-device rate limit, party-size cap of 20, owner on/off switch, duplicate check that never echoes another person's details.
+
 **Table freed.** The waiter taps the button, which calls `PATCH /api/tables/{id}/available`. In one transaction FastAPI:
 1. locks the restaurant row
 2. completes the current allocation and queue entry

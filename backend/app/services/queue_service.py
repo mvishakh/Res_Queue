@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import ConflictError, NotFoundError
 from app.core.security import StaffContext
 from app.models import Customer, QueueCounter, QueueEntry, TableAllocation, WhatsAppMessage
-from app.models.enums import AllocationStatus, QueueStatus
+from app.models.enums import AllocationStatus, QueueStatus, RegistrationSource
 from app.models.queue import ACTIVE_QUEUE_STATUSES
 from app.schemas.queue import AllocationRef, CustomerOut, MessageSummary, QueueEntryOut, QueueRegistrationIn
 from app.services import allocation_service, whatsapp_service
@@ -37,7 +37,21 @@ def format_queue_number(sequence: int) -> str:
 
 
 def register_customer(db: Session, ctx: StaffContext, data: QueueRegistrationIn) -> QueueEntry:
-    restaurant = lock_restaurant(db, ctx.restaurant_id)
+    """Staff registration from the Queue Manager Dashboard."""
+    return register_party(db, ctx.restaurant_id, data, actor_id=ctx.staff_id, source=RegistrationSource.STAFF)
+
+
+def register_party(
+    db: Session,
+    restaurant_id: uuid.UUID,
+    data: QueueRegistrationIn,
+    *,
+    actor_id: uuid.UUID | None,
+    source: RegistrationSource,
+) -> QueueEntry:
+    """Single registration path shared by staff and QR self-registration: same duplicate
+    check, queue numbering, WhatsApp menu message and immediate allocation."""
+    restaurant = lock_restaurant(db, restaurant_id)
     phone = normalize_phone(data.phone, restaurant.default_phone_region)
     now = db_now(db)
 
@@ -80,7 +94,8 @@ def register_customer(db: Session, ctx: StaffContext, data: QueueRegistrationIn)
         notes=data.notes,
         status=QueueStatus.WAITING,
         created_at=now,  # arrival time from the database clock; never modified afterwards
-        created_by=ctx.staff_id,
+        created_by=actor_id,
+        registration_source=source,
     )
     db.add(entry)
     db.flush()
@@ -92,8 +107,8 @@ def register_customer(db: Session, ctx: StaffContext, data: QueueRegistrationIn)
         action="CUSTOMER_REGISTERED",
         entity_type="queue_entry",
         entity_id=entry.id,
-        actor_id=ctx.staff_id,
-        details={"queue_number": entry.queue_number, "party_size": entry.party_size},
+        actor_id=actor_id,
+        details={"queue_number": entry.queue_number, "party_size": entry.party_size, "source": source.value},
     )
     whatsapp_service.queue_menu_message(db, restaurant=restaurant, entry=entry)
     # A table that fits may already be free.
@@ -205,6 +220,7 @@ def serialize_entries(db: Session, entries: list[QueueEntry]) -> list[QueueEntry
                 party_size=e.party_size,
                 notes=e.notes,
                 status=e.status,
+                registration_source=e.registration_source,
                 arrived_at=e.created_at,
                 assigned_at=e.assigned_at,
                 completed_at=e.completed_at,

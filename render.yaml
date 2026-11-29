@@ -44,7 +44,8 @@ services:
     buildCommand: pip install -r requirements.txt
     # Applies pending Alembic migrations before each deploy goes live.
     preDeployCommand: alembic upgrade head
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    # --proxy-headers + FORWARDED_ALLOW_IPS: use the real client IP (QR join rate limit) behind Render's proxy
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /api/health
     envVars:
       - fromGroup: smart-queue-shared

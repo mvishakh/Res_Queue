@@ -9,6 +9,7 @@ One React application, **exactly two staff dashboards**, and no customer dashboa
 | `/manager/*` | Owner, Queue Manager | **Dashboard 1 — Queue Manager** |
 | `/waiter/*` | Waiter | **Dashboard 2 — Waiter** |
 | `/menu/:slug` | anyone | public digital menu (not a dashboard) |
+| `/join/:code` | anyone | public QR self-registration: one form, then the queue number (not a dashboard; no login or tracking) |
 
 Route guards ([`frontend/src/auth/guards.tsx`](../frontend/src/auth/guards.tsx)) redirect anyone who opens the wrong dashboard to their own. The backend independently rejects any request the role is not allowed to make (403), so hiding a button is never the only protection.
 
@@ -22,6 +23,7 @@ Route guards ([`frontend/src/auth/guards.tsx`](../frontend/src/auth/guards.tsx))
 | Tables Overview | Live table grid (read-only), undo control for corrections | |
 | Customers | Search, visit counts, history per customer | |
 | Menu Management | Categories, items, prices, descriptions, veg/non-veg, photos, availability, public link | |
+| QR Code | The restaurant's auto-generated QR code: preview, download PNG/SVG, print a poster, copy link, preview the join page; owner can switch self-registration on/off and generate a new link | partly |
 | Allocation History | All allocations; **No-show release** and **Move** overrides (confirmed, logged) | |
 | Analytics | Registered, served, average wait, cancellations/no-shows, daily and hourly charts, table usage | |
 | Settings | Restaurant info, tables, staff & roles, WhatsApp configuration, activity log | ✔ |
@@ -52,6 +54,8 @@ There is no registration, waiting list, reordering, menu, analytics, billing or 
 | Undo after reallocation, no-show release, move | ✔ | ✔ | |
 | Customers, analytics, dashboard, notifications, activity | ✔ | ✔ | |
 | Menu management | ✔ | ✔ | |
+| QR code: view, download, print, copy link | ✔ | ✔ | |
+| QR code: generate new link, self-registration on/off | ✔ | | |
 | Tables configuration, restaurant settings, staff, WhatsApp config | ✔ | | |
 
 Queue Managers can't mark tables available because routine table updates belong to the Waiter Dashboard. Owners can, as administrators.

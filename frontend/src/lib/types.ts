@@ -9,6 +9,7 @@ export type AllocationType = 'AUTOMATIC' | 'MANUAL_OVERRIDE'
 export type MessageStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED' | 'SKIPPED'
 export type MessageType = 'MENU' | 'TABLE_READY'
 export type DietaryType = 'VEG' | 'NON_VEG'
+export type RegistrationSource = 'STAFF' | 'QR_SELF'
 
 export interface Membership {
   restaurant_id: string
@@ -47,6 +48,7 @@ export interface QueueEntry {
   party_size: number
   notes: string | null
   status: QueueStatus
+  registration_source: RegistrationSource
   arrived_at: string
   assigned_at: string | null
   completed_at: string | null
@@ -242,4 +244,28 @@ export interface ActivityEntry {
   actor_name: string | null
   details: Record<string, unknown>
   created_at: string
+}
+
+export interface QrInfo {
+  join_code: string
+  join_url: string
+  public_join_enabled: boolean
+  join_code_updated_at: string
+  restaurant_name: string
+}
+
+export interface PublicJoinInfo {
+  restaurant_name: string
+  logo_url: string | null
+  accepting: boolean
+  max_party_size: number
+}
+
+export interface PublicJoinResult {
+  restaurant_name: string
+  queue_number: string
+  party_size: number
+  status: QueueStatus
+  table_number: string | null
+  whatsapp_updates: boolean
 }

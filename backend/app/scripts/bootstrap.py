@@ -22,7 +22,7 @@ from sqlalchemy import func, select
 from app.core.database import SessionLocal
 from app.models import DiningTable, Restaurant, RestaurantStaff, StaffProfile, WhatsAppConfiguration
 from app.models.enums import StaffRole, TableStatus
-from app.services import supabase_admin
+from app.services import qr_service, supabase_admin
 
 
 def parse_tables(spec: str) -> list[tuple[str, int]]:
@@ -79,6 +79,8 @@ def main() -> None:
         restaurant = Restaurant(
             id=uuid.uuid4(), name=args.restaurant, slug=args.slug,
             timezone=args.timezone, default_phone_region=args.phone_region.upper(),
+            # Registration URL / QR code is created automatically with the restaurant.
+            join_code=qr_service.unique_join_code(db, args.slug),
         )
         db.add(restaurant)
         db.flush()
@@ -88,6 +90,7 @@ def main() -> None:
             db.add(DiningTable(restaurant_id=restaurant.id, table_number=number, capacity=capacity, status=TableStatus.AVAILABLE))
         db.commit()
         print(f"Restaurant '{restaurant.name}' created (id {restaurant.id}); {email} is the owner.")
+        print(f"Customer registration link (QR code in Dashboard > QR Code): {qr_service.join_url(restaurant)}")
 
 
 if __name__ == "__main__":

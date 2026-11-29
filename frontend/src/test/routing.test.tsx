@@ -102,7 +102,7 @@ describe('unauthorized access to dashboard routes', () => {
     expect(router.state.location.pathname).toBe('/login')
   })
 
-  it.each(['/manager', '/manager/register', '/manager/menu', '/manager/analytics', '/manager/settings'])(
+  it.each(['/manager', '/manager/register', '/manager/menu', '/manager/qr-code', '/manager/analytics', '/manager/settings'])(
     'keeps a waiter out of %s',
     async (path) => {
       const router = renderAt(path, 'WAITER')
@@ -130,9 +130,24 @@ describe('waiter dashboard restrictions', () => {
     renderAt('/waiter', 'WAITER')
     await screen.findByRole('heading', { name: 'Table Overview' })
     const links = screen.getAllByRole('link').map((l) => l.textContent ?? '')
-    for (const forbidden of [/Registration/, /Waiting List/, /Menu/, /Analytics/, /Customers/, /Settings/]) {
+    for (const forbidden of [/Registration/, /Waiting List/, /Menu/, /QR Code/, /Analytics/, /Customers/, /Settings/]) {
       expect(links.some((l) => forbidden.test(l))).toBe(false)
     }
+  })
+})
+
+describe('QR code page', () => {
+  it('is in the Queue Manager navigation', async () => {
+    renderAt('/manager', 'QUEUE_MANAGER')
+    await screen.findByRole('heading', { name: 'Dashboard' })
+    expect(screen.getAllByRole('link', { name: /QR Code/ }).length).toBeGreaterThan(0)
+  })
+
+  it('opens the public join page without signing in', async () => {
+    apiMock.mockImplementation(() => Promise.resolve({ restaurant_name: 'Spice Garden', logo_url: null, accepting: true, max_party_size: 20 }))
+    const router = renderAt('/join/spice-garden', null)
+    expect(await screen.findByRole('heading', { name: 'Spice Garden' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/join/spice-garden')
   })
 })
 

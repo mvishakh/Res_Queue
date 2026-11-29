@@ -1,5 +1,5 @@
 import {
-  BarChart3, ClipboardList, History, KeyRound, LayoutDashboard, LayoutGrid, LogOut, Menu as MenuIcon, Settings, UserPlus, Users, UtensilsCrossed, X,
+  BarChart3, ClipboardList, History, KeyRound, LayoutDashboard, LayoutGrid, LogOut, Menu as MenuIcon, QrCode, Settings, UserPlus, Users, UtensilsCrossed, X,
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
@@ -23,6 +23,7 @@ export function QueueManagerLayout() {
     { to: '/manager/tables', label: 'Tables Overview', icon: LayoutGrid },
     { to: '/manager/customers', label: 'Customers', icon: Users },
     { to: '/manager/menu', label: 'Menu Management', icon: UtensilsCrossed },
+    { to: '/manager/qr-code', label: 'QR Code', icon: QrCode },
     { to: '/manager/allocations', label: 'Allocation History', icon: History },
     { to: '/manager/analytics', label: 'Analytics', icon: BarChart3 },
     ...(isOwner(membership?.role) ? [{ to: '/manager/settings', label: 'Settings', icon: Settings }] : []),

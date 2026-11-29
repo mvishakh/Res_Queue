@@ -69,6 +69,17 @@ Sign-in itself happens in the browser with Supabase Auth (`signInWithPassword`).
 | POST | `/menu/items/{id}/image` | O M | multipart `file` (JPEG/PNG/WebP ≤ 5 MB) → Supabase Storage |
 | GET | `/public/menu/{slug}` | public | Published categories and available items only; no customer data |
 
+## QR code and self-registration
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/qr` | O M | `{join_code, join_url, public_join_enabled, join_code_updated_at, restaurant_name}` for *your* restaurant |
+| GET | `/qr/code.svg?download=` | O M | QR image (SVG), rendered on demand from the current `join_url` |
+| GET | `/qr/code.png?download=&scale=` | O M | QR image (PNG, scale 4–40, default 16) |
+| PATCH | `/qr` | O | `{public_join_enabled}` — switch self-registration on/off |
+| POST | `/qr/regenerate` | O | Issue a new `join_code`; the old link and printed codes stop working (logged) |
+| GET | `/public/join/{join_code}` | public | `{restaurant_name, logo_url, accepting, max_party_size}`; 404 for unknown/replaced codes |
+| POST | `/public/join/{join_code}` | public | `{name, phone, party_size (1–20), whatsapp_consent}` → 201 `{queue_number, party_size, status, table_number, whatsapp_updates, restaurant_name}`. Same registration path as staff (FCFS, menu message, immediate allocation). 409 `already_in_queue` (no personal data returned), 403 `self_registration_closed`, 429 after 5 attempts per device per 10 min |
+
 ## Settings (Owner)
 | Method | Path | Description |
 |---|---|---|

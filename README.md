@@ -17,7 +17,8 @@
 - **Exactly two staff dashboards** in one React app, chosen by role at login:
   - **Queue Manager Dashboard** — overview, customer registration, waiting list, tables overview, customers, menu management, allocation history (with logged manager overrides), analytics, and owner-only settings.
   - **Waiter Dashboard** — table grid, one-tap *Mark as Available*, allocation updates, profile. Nothing else.
-- **No customer dashboard, login or app.** Customers interact only through WhatsApp and a public, mobile-friendly menu page.
+- **No customer dashboard, login or app.** Customers interact through WhatsApp, the public menu page and — optionally — a one-form **QR self-registration** page.
+- **Built-in QR code per restaurant:** generated automatically when the restaurant is created, downloadable as PNG/SVG, printable, with a stable registration link (`/join/<code>`). Guests scan, enter name, WhatsApp number and party size, and get a queue number straight away.
 - **Automatic allocation** in a PostgreSQL transaction with row locks, partial unique indexes and a capacity trigger.
 - **Exactly two table statuses:** `AVAILABLE`, `OCCUPIED`.
 - **WhatsApp via the official Meta Cloud API** — template messages, transactional outbox, Celery retries with backoff, signed webhooks for delivery tracking, staff alerts on failure.
@@ -38,7 +39,7 @@ backend/            FastAPI app, Alembic migrations, Celery worker, tests
   app/webhooks/     Meta webhook (signature-verified)
   alembic/versions/ schema, allocation guard trigger, Supabase RLS/Realtime
   tests/            pytest suite (runs against real PostgreSQL)
-frontend/           single React app: /login, /manager/*, /waiter/*, /menu/:slug
+frontend/           single React app: /login, /manager/*, /waiter/*, /menu/:slug, /join/:code
 docs/               architecture, schema, API, allocation logic, roles, setup guides
 render.yaml         Render Blueprint (API + worker)
 docker-compose.dev.yml  local Postgres + Redis for tests / offline worker runs
@@ -48,8 +49,8 @@ docker-compose.dev.yml  local Postgres + Redis for tests / offline worker runs
 
 | Role | Dashboard | Can do |
 |---|---|---|
-| Owner / Administrator | Queue Manager | Everything a Queue Manager can, plus settings, tables, staff, WhatsApp config |
-| Queue Manager | Queue Manager | Register, waiting list, cancellations, menu, overrides, analytics |
+| Owner / Administrator | Queue Manager | Everything a Queue Manager can, plus settings, tables, staff, WhatsApp config, QR link regeneration and self-registration on/off |
+| Queue Manager | Queue Manager | Register, waiting list, cancellations, menu, QR code (view/download/print), overrides, analytics |
 | Waiter | Waiter | View tables, mark tables available, undo a mis-tap, view allocations |
 
 Permissions are enforced in FastAPI on every request; the UI only mirrors them. Details: [docs/DASHBOARD_ROLES.md](docs/DASHBOARD_ROLES.md).
@@ -86,7 +87,7 @@ npm run dev                                           # http://localhost:5173
 ### Tests
 
 ```bash
-cd backend && pytest            # 80 tests; needs the docker Postgres on port 54329 (or set TEST_DATABASE_URL)
+cd backend && pytest            # 99 tests; needs the docker Postgres on port 54329 (or set TEST_DATABASE_URL)
 cd frontend && npm test         # route protection & role redirection
 cd frontend && npm run build    # type-check + production build
 ```

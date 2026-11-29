@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useToast } from '../../components/Toast'
-import { Button, Card, ConfirmDialog, cx, EmptyState, ErrorBanner, Field, Input, MessageStatusBadge, PageHeader, QueueStatusBadge, Spinner } from '../../components/ui'
+import { Badge, Button, Card, ConfirmDialog, cx, EmptyState, ErrorBanner, Field, Input, MessageStatusBadge, PageHeader, QueueStatusBadge, Spinner } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { formatDuration, formatTime, minutesBetween, useNow } from '../../lib/format'
 import { useQueue } from '../../lib/queries'
@@ -101,7 +101,10 @@ export function WaitingListPage() {
                       {showPosition && <td className="px-4 py-3 tabular-nums text-ink-muted">{i + 1}</td>}
                       <td className="px-4 py-3 font-semibold text-brand-700">{e.queue_number}</td>
                       <td className="px-4 py-3">
-                        <p className="font-medium">{e.customer.full_name}</p>
+                        <p className="font-medium">
+                          {e.customer.full_name}
+                          {e.registration_source === 'QR_SELF' && <span className="ml-1.5 align-middle" title="Registered by scanning the QR code"><Badge tone="info">QR</Badge></span>}
+                        </p>
                         {e.notes && <p className="max-w-[16rem] truncate text-xs text-ink-muted" title={e.notes}>{e.notes}</p>}
                       </td>
                       <td className="px-4 py-3 tabular-nums">{e.customer.phone_e164}</td>
