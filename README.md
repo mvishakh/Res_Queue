@@ -21,6 +21,7 @@
 - **Built-in QR code per restaurant:** generated automatically when the restaurant is created, downloadable as PNG/SVG, printable, with a stable registration link (`/join/<code>`). Guests scan, enter name, WhatsApp number and party size, and get a queue number straight away.
 - **Automatic allocation** in a PostgreSQL transaction with row locks, partial unique indexes and a capacity trigger.
 - **Exactly two table statuses:** `AVAILABLE`, `OCCUPIED`.
+- **Table occupancy timer:** a live HH:MM:SS on every occupied table, counted from the server-recorded seating time; it stops when the table is marked available and the duration is saved for history.
 - **WhatsApp via the official Meta Cloud API** — template messages, transactional outbox, Celery retries with backoff, signed webhooks for delivery tracking, staff alerts on failure.
 - **Supabase** for PostgreSQL, Auth (staff login) and Realtime (live dashboards, RLS-scoped).
 - Activity log of every registration, cancellation, table change, allocation, override and delivery failure.
@@ -87,7 +88,7 @@ npm run dev                                           # http://localhost:5173
 ### Tests
 
 ```bash
-cd backend && pytest            # 99 tests; needs the docker Postgres on port 54329 (or set TEST_DATABASE_URL)
+cd backend && pytest            # 108 tests; needs the docker Postgres on port 54329 (or set TEST_DATABASE_URL)
 cd frontend && npm test         # route protection & role redirection
 cd frontend && npm run build    # type-check + production build
 ```

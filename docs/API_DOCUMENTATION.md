@@ -35,7 +35,7 @@ Sign-in itself happens in the browser with Supabase Auth (`signInWithPassword`).
 ## Tables
 | Method | Path | Roles | Description |
 |---|---|---|---|
-| GET | `/tables` | O M W | Tables with current party (queue no., name, guests — no phone), `can_undo_available` |
+| GET | `/tables` | O M W | Tables with current party (queue no., name, guests — no phone, `allocated_at`, `occupied_seconds` = time occupied so far, computed by the server), `can_undo_available` |
 | POST | `/tables` | O | `{table_number, capacity}` |
 | PATCH | `/tables/{id}` | O | `{table_number?, capacity?}` |
 | DELETE | `/tables/{id}` | O | Remove from floor plan (AVAILABLE only; history kept) |
@@ -45,7 +45,7 @@ Sign-in itself happens in the browser with Supabase Auth (`signInWithPassword`).
 ## Allocations
 | Method | Path | Roles | Description |
 |---|---|---|---|
-| GET | `/allocations?status=&limit=` | O M W | History, newest first, with notification status |
+| GET | `/allocations?status=&limit=` | O M W | History, newest first, with notification status and `occupancy_duration_seconds` (null while the table is still occupied) |
 | POST | `/allocations/{id}/release` | O M | No-show: `{reason?}` |
 | POST | `/allocations/{id}/reassign` | O M | `{table_id, reason?}` to an AVAILABLE table that fits |
 

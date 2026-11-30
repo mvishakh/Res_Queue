@@ -13,7 +13,7 @@ PostgreSQL on Supabase, defined by SQLAlchemy 2.0 models ([`backend/app/models`]
 | `queue_counters` | Daily counter for queue numbers | PK (restaurant, business_date) |
 | `queue_entries` | One visit: queue number, party size, notes, status, `registration_source` (STAFF / QR_SELF), arrival (`created_at`), assigned/completed/cancelled times | unique (restaurant, business_date, sequence); **one active entry per customer** (partial unique); party size 1–50 |
 | `dining_tables` | Table number, capacity, status (`AVAILABLE`/`OCCUPIED`), `current_allocation_id`, `archived_at` | unique number per restaurant among non-archived; check: allocation ⇒ OCCUPIED |
-| `table_allocations` | Allocation history (never deleted): table, entry, status, type, timestamps, end reason, staff | **one ACTIVE per table**, **one ACTIVE per entry** (partial uniques); guard trigger |
+| `table_allocations` | Allocation history (never deleted) — each row is one table **occupancy session**: table, entry, status, type, `allocated_at` (start, DB clock), `ended_at`, `occupancy_duration_seconds` (set when the session ends), end reason, staff | **one ACTIVE per table**, **one ACTIVE per entry** (partial uniques); guard trigger; check: duration is set exactly when the session has ended |
 | `menu_categories` | Category name, description, order, visibility | unique (restaurant, name) |
 | `menu_items` | Name, description, price, image URL/path, `dietary_type` (VEG/NON_VEG), availability | price ≥ 0 |
 | `whatsapp_configurations` | Per restaurant: enabled flag, phone number id override, template names, language | PK restaurant_id |
@@ -57,6 +57,7 @@ restaurants 1─1 whatsapp_configurations ; restaurants 1─* activity_logs
 | `0003` | RLS on every table. **On Supabase only:** `smartqueue_staff_role()` helper, read-only policies for realtime tables, revoke of anon/authenticated privileges, Realtime publication |
 | `0004` | RLS on `alembic_version` and revoke of browser-role access to it (Supabase grants new `public` tables to `anon`/`authenticated` by default) |
 | `0005` | `restaurants.join_code` (backfilled from slug), `join_code_updated_at`, `public_join_enabled`; `queue_entries.registration_source` |
+| `0006` | `table_allocations.occupancy_duration_seconds` (backfilled for finished sessions) + consistency check |
 
 ```bash
 alembic upgrade head      # apply

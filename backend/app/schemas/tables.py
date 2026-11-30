@@ -39,6 +39,9 @@ class CurrentParty(BaseModel):
     party_size: int
     allocated_at: datetime
     allocation_type: AllocationType
+    # Seconds occupied so far, computed by the server when the response is built. The browser
+    # counts on from here, so the live timer is unaffected by a wrong clock on the device.
+    occupied_seconds: int = 0
 
 
 class TableOut(BaseModel):
@@ -76,6 +79,7 @@ class AllocationOut(BaseModel):
     allocation_type: AllocationType
     allocated_at: datetime
     ended_at: datetime | None
+    occupancy_duration_seconds: int | None
     end_reason: AllocationEndReason | None
     notification_status: MessageStatus | None
 

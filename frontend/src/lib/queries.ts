@@ -8,8 +8,20 @@ import type {
 // Realtime invalidates these keys; the interval is only a safety net if the socket drops.
 const SAFETY_REFETCH = 60_000
 
-export const useTables = () =>
-  useQuery({ queryKey: ['tables'], queryFn: () => api<DiningTable[]>('/tables'), refetchInterval: SAFETY_REFETCH })
+/**
+ * The server reports how long each table has been occupied; anchoring that to the local clock at
+ * the moment the response arrives lets the timer tick in the browser without further requests and
+ * stay correct even if the device's clock is wrong.
+ */
+async function fetchTables(): Promise<DiningTable[]> {
+  const tables = await api<DiningTable[]>('/tables')
+  const receivedAt = Date.now()
+  return tables.map((t) =>
+    t.current ? { ...t, current: { ...t.current, occupied_since_ms: receivedAt - t.current.occupied_seconds * 1000 } } : t,
+  )
+}
+
+export const useTables = () => useQuery({ queryKey: ['tables'], queryFn: fetchTables, refetchInterval: SAFETY_REFETCH })
 
 export const useQueue = (statuses: QueueStatus[], search = '') =>
   useQuery({

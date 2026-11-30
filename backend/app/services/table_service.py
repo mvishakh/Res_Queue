@@ -1,7 +1,7 @@
 """Table configuration and the waiter's "Mark as Available" workflow."""
 
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -45,6 +45,7 @@ def _current_party(allocation: TableAllocation | None) -> CurrentParty | None:
         party_size=entry.party_size,
         allocated_at=allocation.allocated_at,
         allocation_type=allocation.allocation_type,
+        occupied_seconds=allocation_service.occupancy_seconds(allocation.allocated_at, datetime.now(UTC)),
     )
 
 
@@ -236,6 +237,7 @@ def undo_mark_available(db: Session, ctx: StaffContext, table_id: uuid.UUID) -> 
         raise ConflictError("The previous party's record has changed; this cannot be undone automatically")
     previous.status = AllocationStatus.ACTIVE
     previous.ended_at = None
+    previous.occupancy_duration_seconds = None  # the session continues; the timer resumes from allocated_at
     previous.end_reason = None
     previous.ended_by = None
     prev_entry.status = QueueStatus.ASSIGNED

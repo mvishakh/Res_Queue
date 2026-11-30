@@ -72,6 +72,10 @@ export interface CurrentParty {
   party_size: number
   allocated_at: string
   allocation_type: AllocationType
+  /** Seconds occupied when the server built the response. */
+  occupied_seconds: number
+  /** Client-side anchor for the live timer: local epoch ms at which the session started. Set by useTables. */
+  occupied_since_ms?: number
 }
 
 export interface DiningTable {
@@ -104,6 +108,7 @@ export interface Allocation {
   allocation_type: AllocationType
   allocated_at: string
   ended_at: string | null
+  occupancy_duration_seconds: number | null
   end_reason: 'TABLE_FREED' | 'NO_SHOW' | 'REVERTED' | 'REASSIGNED' | null
   notification_status: MessageStatus | null
 }

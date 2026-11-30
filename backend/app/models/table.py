@@ -64,6 +64,12 @@ class TableAllocation(UUIDPrimaryKey, CreatedAt, Base):
             postgresql_where=text("status = 'ACTIVE'"),
         ),
         Index("ix_table_allocations_restaurant_time", "restaurant_id", "allocated_at"),
+        # A finished session always records its duration; an active one never does.
+        CheckConstraint(
+            "(ended_at IS NULL AND occupancy_duration_seconds IS NULL)"
+            " OR (ended_at IS NOT NULL AND occupancy_duration_seconds IS NOT NULL AND occupancy_duration_seconds >= 0)",
+            name="occupancy_duration_consistent",
+        ),
     )
 
     restaurant_id: Mapped[uuid.UUID] = mapped_column(
@@ -84,6 +90,8 @@ class TableAllocation(UUIDPrimaryKey, CreatedAt, Base):
         pg_enum(AllocationEndReason, "allocation_end_reason")
     )
     ended_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_profiles.id", ondelete="SET NULL"))
+    # Table occupancy time in whole seconds (allocated_at -> ended_at), fixed when the session ends.
+    occupancy_duration_seconds: Mapped[int | None] = mapped_column(Integer)
 
     table: Mapped[DiningTable] = relationship(foreign_keys=[table_id], lazy="joined")
     queue_entry: Mapped[QueueEntry] = relationship(lazy="joined")

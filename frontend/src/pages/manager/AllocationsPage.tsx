@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useToast } from '../../components/Toast'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, Input, MessageStatusBadge, PageHeader, Select, Spinner } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
-import { formatDateTime } from '../../lib/format'
+import { formatClock, formatDateTime } from '../../lib/format'
 import { useAllocations, useTables } from '../../lib/queries'
 import type { Allocation } from '../../lib/types'
 
@@ -64,6 +64,7 @@ export function AllocationsPage() {
                   <th className="px-4 py-3 text-right font-medium">Guests</th>
                   <th className="px-4 py-3 font-medium">Type</th>
                   <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 text-right font-medium">Occupied</th>
                   <th className="px-4 py-3 font-medium">WhatsApp</th>
                   <th className="px-4 py-3" />
                 </tr>
@@ -79,6 +80,9 @@ export function AllocationsPage() {
                     <td className="px-4 py-3">
                       {a.status === 'ACTIVE' ? <Badge tone="ok">Seated</Badge> : <Badge tone={a.end_reason === 'TABLE_FREED' ? 'neutral' : 'warn'}>{a.end_reason ? END_LABEL[a.end_reason] : a.status}</Badge>}
                       {a.ended_at && <span className="ml-2 text-xs text-ink-muted">{formatDateTime(a.ended_at)}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums">
+                      {a.occupancy_duration_seconds != null ? formatClock(a.occupancy_duration_seconds) : a.status === 'ACTIVE' ? <span className="font-sans text-ink-muted">in progress</span> : '—'}
                     </td>
                     <td className="px-4 py-3">{a.notification_status ? <MessageStatusBadge status={a.notification_status} /> : '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">

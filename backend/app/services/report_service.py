@@ -73,6 +73,7 @@ def serialize_allocations(db: Session, allocations: list[TableAllocation]) -> li
             allocation_type=a.allocation_type,
             allocated_at=a.allocated_at,
             ended_at=a.ended_at,
+            occupancy_duration_seconds=a.occupancy_duration_seconds,
             end_reason=a.end_reason,
             notification_status=statuses.get(a.id),
         )

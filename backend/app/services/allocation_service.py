@@ -197,6 +197,11 @@ def _assign(
     return allocation
 
 
+def occupancy_seconds(start: datetime, end: datetime) -> int:
+    """Whole seconds a table was occupied. Both timestamps come from the database clock."""
+    return max(0, int((end - start).total_seconds()))
+
+
 def end_allocation(
     db: Session,
     allocation: TableAllocation,
@@ -209,6 +214,7 @@ def end_allocation(
     allocation.status = status
     allocation.end_reason = reason
     allocation.ended_at = now
+    allocation.occupancy_duration_seconds = occupancy_seconds(allocation.allocated_at, now)
     allocation.ended_by = actor_id
     table = allocation.table
     if table.current_allocation_id == allocation.id:

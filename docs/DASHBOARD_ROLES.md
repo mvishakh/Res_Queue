@@ -34,7 +34,7 @@ The Queue Manager never picks customers for tables. Allocation is automatic, and
 
 | Page | Contents |
 |---|---|
-| Table Overview | Card grid: table number, seats, the party seated (queue no., name, guests, since), green **Available** badge, large **Mark as Available** button |
+| Table Overview | Card grid: table number, seats, the party seated (queue no., name, guests, since), a live **occupancy timer** (HH:MM:SS) on occupied tables, green **Available** badge, large **Mark as Available** button |
 | Table Availability | Compact list of tables with guests, each with **Mark as Available** |
 | Allocation Updates | Live feed of allocations |
 | Profile | Name, role, restaurant, sign out |

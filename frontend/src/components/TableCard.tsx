@@ -3,6 +3,7 @@ import { RotateCcw, Users } from 'lucide-react'
 import { api, errorMessage } from '../lib/api'
 import { formatTime } from '../lib/format'
 import type { DiningTable, MarkAvailableResult } from '../lib/types'
+import { OccupancyTimer } from './OccupancyTimer'
 import { useToast } from './Toast'
 import { Badge, Button, Card, cx } from './ui'
 
@@ -54,7 +55,7 @@ export function TableCard({ table, canFree, canUndo = true }: { table: DiningTab
             <Users className="size-3.5" aria-hidden /> Seats {table.capacity}
           </p>
         </div>
-        {available && <Badge tone="ok">Available</Badge>}
+        {available ? <Badge tone="ok">Available</Badge> : table.current && <OccupancyTimer party={table.current} />}
       </div>
 
       <div className="mt-3 min-h-[3.25rem] flex-1 text-sm">

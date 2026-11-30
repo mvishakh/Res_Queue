@@ -1,6 +1,7 @@
 import { LogOut } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { ChangePasswordForm } from '../../components/ChangePasswordForm'
+import { OccupancyTimer } from '../../components/OccupancyTimer'
 import { TableCard, useMarkAvailable } from '../../components/TableCard'
 import { Badge, Button, Card, EmptyState, ErrorBanner, PageHeader, Select, Spinner } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
@@ -62,7 +63,10 @@ export function WaiterAvailabilityPage() {
                   <div className="min-w-0 flex-1 text-sm">
                     {t.current ? (
                       <>
-                        <p className="truncate font-medium">{t.current.queue_number} · {t.current.customer_name}</p>
+                        <p className="flex items-center gap-2 font-medium">
+                          <span className="truncate">{t.current.queue_number} · {t.current.customer_name}</span>
+                          <OccupancyTimer party={t.current} className="shrink-0" />
+                        </p>
                         <p className="text-ink-muted">{t.current.party_size} guests · since {formatTime(t.current.allocated_at)}</p>
                       </>
                     ) : (

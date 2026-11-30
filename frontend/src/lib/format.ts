@@ -21,6 +21,13 @@ export function formatDuration(minutes: number): string {
   return `${h} h ${minutes % 60} min`
 }
 
+/** Seconds as H:MM:SS / HH:MM:SS (hours keep counting past 24). */
+export function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
+}
+
 /** Re-renders every `intervalMs` so waiting durations stay current. */
 export function useNow(intervalMs = 30000): number {
   const [now, setNow] = useState(() => Date.now())
