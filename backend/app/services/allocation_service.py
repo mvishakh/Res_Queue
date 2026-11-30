@@ -40,7 +40,7 @@ from app.models.enums import (
     TableStatus,
 )
 from app.services import whatsapp_service
-from app.services.common import db_now, lock_restaurant, log_activity
+from app.services.common import db_now, lock_restaurant, log_activity, track_new_allocation
 
 # ---------------------------------------------------------------------------
 # Pure algorithm
@@ -186,6 +186,7 @@ def _assign(
     )
     db.add(allocation)
     db.flush()
+    track_new_allocation(db, allocation)
 
     table.status = TableStatus.OCCUPIED
     table.current_allocation_id = allocation.id

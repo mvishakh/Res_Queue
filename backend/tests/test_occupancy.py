@@ -120,3 +120,24 @@ def test_database_keeps_duration_consistent_with_session_state(db, restaurant, m
         db.execute(text("UPDATE table_allocations SET ended_at = now() WHERE id = :id"), {"id": allocation.id})
         db.flush()
     db.rollback()
+
+
+def test_timer_starts_when_the_seating_is_saved_not_when_the_transaction_began(db, restaurant, manager_ctx, waiter_ctx):
+    """A slow transaction (e.g. a distant database) must not make the timer start above zero."""
+    table, first = seat(db, manager_ctx, restaurant, "T2", 2)
+    nxt = register(db, manager_ctx, "Next party", 2)  # waits for T2
+    db.commit()
+
+    db.execute(text("SELECT pg_sleep(2)"))  # the request's transaction has been open for 2 s
+    transaction_start = db.scalar(text("SELECT now()"))
+    _, _, allocation = table_service.mark_available(db, waiter_ctx, table.id)  # commits
+
+    db.expire_all()
+    saved = db.get(TableAllocation, allocation.id)
+    assert saved.queue_entry_id == nxt.id
+    assert (saved.allocated_at - transaction_start).total_seconds() >= 2
+    assert saved.queue_entry.assigned_at == saved.allocated_at
+    assert allocation.allocated_at == saved.allocated_at  # the response uses the corrected time
+    # The freed party's session still ends at its own (transaction) time and keeps a valid duration
+    db.refresh(first)
+    assert first.occupancy_duration_seconds is not None and first.occupancy_duration_seconds >= 0

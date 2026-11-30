@@ -22,7 +22,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.core.security import StaffContext
 from app.models import DiningTable, QueueEntry, Restaurant, TableAllocation, WhatsAppConfiguration, WhatsAppMessage
 from app.models.enums import MessageStatus, MessageType
-from app.services.common import db_now, log_activity
+from app.services.common import db_now, log_activity, stamp_seating_times
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +205,7 @@ def commit_and_dispatch(db: Session) -> None:
     """Commit the business transaction, then hand newly queued messages to Celery.
     If the broker is unreachable the rows stay PENDING and the periodic sweep sends them."""
     message_ids: list[uuid.UUID] = db.info.pop("outbox", [])
+    stamp_seating_times(db)
     db.commit()
     if message_ids:
         from app.workers import dispatch  # local import: keeps workers optional for tooling
