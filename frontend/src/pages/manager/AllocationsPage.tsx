@@ -1,3 +1,4 @@
+import { History } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useToast } from '../../components/Toast'
@@ -53,43 +54,45 @@ export function AllocationsPage() {
       />
       {error && <ErrorBanner>{errorMessage(error)}</ErrorBanner>}
       <Card className="overflow-hidden">
-        {isLoading ? <div className="p-6"><Spinner /></div> : !data?.length ? <EmptyState title="No allocations yet" /> : (
+        {isLoading ? <div className="p-6"><Spinner /></div> : !data?.length ? <EmptyState icon={History} title="No allocations yet" /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-sm">
-              <thead className="border-b border-line bg-canvas/60 text-left text-xs uppercase tracking-wide text-ink-muted">
+            <table className="data-table min-w-[860px]">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3 font-medium">Allocated</th>
-                  <th className="px-4 py-3 font-medium">Table</th>
-                  <th className="px-4 py-3 font-medium">Customer</th>
-                  <th className="px-4 py-3 text-right font-medium">Guests</th>
-                  <th className="px-4 py-3 font-medium">Type</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Occupied</th>
-                  <th className="px-4 py-3 font-medium">WhatsApp</th>
-                  <th className="px-4 py-3" />
+                  <th>Allocated</th>
+                  <th>Table</th>
+                  <th>Customer</th>
+                  <th className="text-right">Guests</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th className="text-right">Occupied</th>
+                  <th>WhatsApp</th>
+                  <th />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {data.map((a) => (
                   <tr key={a.id}>
-                    <td className="px-4 py-3 tabular-nums">{formatDateTime(a.allocated_at)}</td>
-                    <td className="px-4 py-3 font-semibold">{a.table_number} <span className="font-normal text-ink-muted">({a.table_capacity})</span></td>
-                    <td className="px-4 py-3"><span className="font-medium text-brand-700">{a.queue_number}</span> · {a.customer_name}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{a.party_size}</td>
-                    <td className="px-4 py-3">{a.allocation_type === 'AUTOMATIC' ? 'Automatic' : <Badge tone="warn">Manual override</Badge>}</td>
-                    <td className="px-4 py-3">
+                    <td className="tabular-nums">{formatDateTime(a.allocated_at)}</td>
+                    <td><span className="inline-flex items-center gap-2"><span className="grid size-8 place-items-center rounded-lg bg-ink text-xs font-bold text-white">{a.table_number}</span><span className="text-xs text-ink-muted">{a.table_capacity} seats</span></span></td>
+                    <td><span className="font-semibold">{a.customer_name}</span><span className="block text-xs text-ink-muted">{a.queue_number}</span></td>
+                    <td className="text-right tabular-nums">{a.party_size}</td>
+                    <td>{a.allocation_type === 'AUTOMATIC' ? <Badge tone="info">Automatic</Badge> : <Badge tone="warn">Manual override</Badge>}</td>
+                    <td>
                       {a.status === 'ACTIVE' ? <Badge tone="ok">Seated</Badge> : <Badge tone={a.end_reason === 'TABLE_FREED' ? 'neutral' : 'warn'}>{a.end_reason ? END_LABEL[a.end_reason] : a.status}</Badge>}
-                      {a.ended_at && <span className="ml-2 text-xs text-ink-muted">{formatDateTime(a.ended_at)}</span>}
+                      {a.ended_at && <span className="mt-1 block text-xs text-ink-muted">{formatDateTime(a.ended_at)}</span>}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums">
+                    <td className="text-right font-mono font-semibold tabular-nums">
                       {a.occupancy_duration_seconds != null ? formatClock(a.occupancy_duration_seconds) : a.status === 'ACTIVE' ? <span className="font-sans text-ink-muted">in progress</span> : '—'}
                     </td>
-                    <td className="px-4 py-3">{a.notification_status ? <MessageStatusBadge status={a.notification_status} /> : '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <td>{a.notification_status ? <MessageStatusBadge status={a.notification_status} /> : '—'}</td>
+                    <td className="whitespace-nowrap text-right">
                       {a.status === 'ACTIVE' && (
                         <>
-                          <Button size="sm" variant="ghost" onClick={() => setMoving(a)}>Move</Button>
-                          <Button size="sm" variant="ghost" className="text-red-700" onClick={() => setReleasing(a)}>No-show</Button>
+                          <span className="inline-flex gap-1.5">
+                            <Button size="sm" variant="secondary" onClick={() => setMoving(a)}>Move</Button>
+                            <Button size="sm" variant="danger" onClick={() => setReleasing(a)}>No-show</Button>
+                          </span>
                         </>
                       )}
                     </td>

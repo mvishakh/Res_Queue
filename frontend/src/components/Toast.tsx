@@ -25,10 +25,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={t.id}
               className={cx(
-                'pointer-events-auto flex max-w-md items-start gap-2 rounded-xl px-4 py-3 text-sm shadow-lg',
+                'pointer-events-auto flex max-w-md items-start gap-2.5 rounded-control px-4 py-3 text-sm font-medium shadow-pop',
                 t.tone === 'success' && 'bg-ink text-white',
-                t.tone === 'error' && 'bg-red-700 text-white',
-                t.tone === 'info' && 'bg-white text-ink border border-line',
+                t.tone === 'error' && 'bg-bad text-white',
+                t.tone === 'info' && 'bg-surface text-ink border border-line',
               )}
             >
               <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />

@@ -23,7 +23,7 @@ DEFAULTS = {
     "accent_color": "#6d28d9",
     "background_color": "#f7f6fb",
     "text_color": "#1e1b3a",
-    "font_family": "Inter",
+    "font_family": "Plus Jakarta Sans",  # loaded by the frontend's index.html
 }
 DARK_TEXT, LIGHT_TEXT = "#1e1b3a", "#ffffff"
 MIN_TEXT_CONTRAST = 4.5  # WCAG AA for body text

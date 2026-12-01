@@ -39,6 +39,7 @@ function auth(role: StaffRole | null): AuthValue {
     error: null,
     signIn: vi.fn(),
     signOut: vi.fn(),
+    refreshMe: vi.fn(),
     selectRestaurant: vi.fn(),
   }
 }

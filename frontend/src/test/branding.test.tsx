@@ -52,7 +52,7 @@ describe('dynamic restaurant branding', () => {
     expect(rootVar('--font-sans')).toContain('Poppins')
     expect(document.getElementById('restaurant-font')?.getAttribute('href')).toContain('family=Poppins')
     expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toBe(GARDEN.favicon_url)
-    expect(document.title).toBe('Garden Table Â· Join the waiting list')
+    expect(document.title).toBe('Garden Table · Join the waiting list')
 
     view.unmount()
     expect(rootVar('--rq-primary')).toBe('')
@@ -69,7 +69,7 @@ describe('dynamic restaurant branding', () => {
     expect(await screen.findByRole('heading', { name: 'Harbour Grill' })).toBeInTheDocument()
     expect(rootVar('--rq-primary')).toBe('#1d4ed8')
     expect(rootVar('--color-accent')).toBe(DEFAULT_THEME.accent_color)
-    expect(rootVar('--font-sans')).toBe('') // Inter = platform default
+    expect(rootVar('--font-sans')).toBe('') // platform default font
     expect(screen.queryByText('Welcome to the garden!')).not.toBeInTheDocument()
   })
 

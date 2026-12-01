@@ -13,7 +13,7 @@ export function OccupancyTimer({ party, className }: { party: CurrentParty; clas
   const seconds = Math.max(0, Math.floor((now - since) / 1000))
   return (
     <span
-      className={cx('inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 font-mono text-sm font-semibold tabular-nums text-amber-800', className)}
+      className={cx('inline-flex items-center gap-1.5 rounded-full bg-warn-soft px-2.5 py-0.5 font-mono text-[13px] font-bold tabular-nums text-amber-800 ring-1 ring-amber-200', className)}
       title="Time occupied"
       aria-label={`Occupied for ${formatClock(seconds)}`}
       role="timer"

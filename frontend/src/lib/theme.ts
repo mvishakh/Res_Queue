@@ -12,6 +12,8 @@ const DEFAULT_TITLE = 'Smart Queue'
 const DEFAULT_FAVICON = '/favicon.svg'
 const SYSTEM_FONTS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 const FONT_LINK_ID = 'restaurant-font'
+/** Loaded by index.html and set as --font-sans in index.css. */
+export const PLATFORM_FONT = 'Plus Jakarta Sans'
 
 // The primary colour drives the whole brand scale used across components.
 const BRAND_SCALE: [string, string][] = [
@@ -49,7 +51,7 @@ function defaults() {
 function setFont(family: string) {
   const root = document.documentElement.style
   document.getElementById(FONT_LINK_ID)?.remove()
-  if (family === 'Inter') {
+  if (family === PLATFORM_FONT) {
     root.removeProperty('--font-sans') // platform default stack
     return
   }

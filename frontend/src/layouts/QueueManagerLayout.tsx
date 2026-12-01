@@ -1,5 +1,5 @@
 import {
-  BarChart3, ClipboardList, History, KeyRound, LayoutDashboard, LayoutGrid, LogOut, Menu as MenuIcon, QrCode, Settings, UserPlus, Users, UtensilsCrossed, X,
+  Armchair, ChartColumn, ClipboardList, History, KeyRound, LayoutDashboard, LogOut, Menu as MenuIcon, QrCode, Settings, UserPlus, Users, UtensilsCrossed, X,
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
@@ -25,25 +25,27 @@ export function QueueManagerLayout() {
     { to: '/manager', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/manager/register', label: 'Customer Registration', icon: UserPlus },
     { to: '/manager/waiting-list', label: 'Waiting List', icon: ClipboardList },
-    { to: '/manager/tables', label: 'Tables Overview', icon: LayoutGrid },
+    { to: '/manager/tables', label: 'Tables Overview', icon: Armchair },
     { to: '/manager/customers', label: 'Customers', icon: Users },
     { to: '/manager/menu', label: 'Menu Management', icon: UtensilsCrossed },
     { to: '/manager/qr-code', label: 'QR Code', icon: QrCode },
     { to: '/manager/allocations', label: 'Allocation History', icon: History },
-    { to: '/manager/analytics', label: 'Analytics', icon: BarChart3 },
+    { to: '/manager/analytics', label: 'Analytics', icon: ChartColumn },
     ...(isOwner(membership?.role) ? [{ to: '/manager/settings', label: 'Settings', icon: Settings }] : []),
   ]
+  const initials = (me?.full_name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
 
   const sidebar = (
-    <nav className="flex h-full flex-col">
-      <div className="flex items-center gap-2 px-5 py-5">
-        <RestaurantMark name={membership?.restaurant_name ?? ''} logoUrl={branding?.theme.logo_url} className="size-9 text-sm" />
+    <nav className="flex h-full flex-col bg-sidebar text-white">
+      <div className="flex items-center gap-3 px-5 pt-6 pb-5">
+        <RestaurantMark name={membership?.restaurant_name ?? ''} logoUrl={branding?.theme.logo_url} className="size-10 rounded-xl text-sm" />
         <div className="min-w-0">
-          <p className="truncate font-semibold leading-tight">{membership?.restaurant_name}</p>
-          <p className="text-xs text-ink-muted">Smart Queue</p>
+          <p className="truncate text-[15px] leading-tight font-bold">{membership?.restaurant_name}</p>
+          <p className="mt-0.5 text-xs text-sidebar-ink">Smart Queue</p>
         </div>
       </div>
-      <ul className="flex-1 space-y-0.5 px-3">
+      <p className="px-6 pt-2 pb-2 text-[10px] font-semibold tracking-[0.14em] text-sidebar-ink/70 uppercase">Menu</p>
+      <ul className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
         {nav.map(({ to, label, icon: Icon, end }) => (
           <li key={to}>
             <NavLink
@@ -52,47 +54,57 @@ export function QueueManagerLayout() {
               onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 cx(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                  isActive ? 'bg-brand-50 text-brand-800' : 'text-ink-muted hover:bg-brand-50/60 hover:text-ink',
+                  'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150',
+                  isActive ? 'bg-brand-700 text-on-brand shadow-[0_6px_16px_-6px_var(--color-brand-700)]' : 'text-sidebar-ink hover:bg-white/[0.06] hover:text-white',
                 )
               }
             >
-              <Icon className="size-4.5" aria-hidden />
-              {label}
+              <Icon className="size-[18px] shrink-0" strokeWidth={2} aria-hidden />
+              <span className="truncate">{label}</span>
             </NavLink>
           </li>
         ))}
       </ul>
-      <div className="border-t border-line p-4">
-        <p className="truncate text-sm font-medium">{me?.full_name}</p>
-        <p className="text-xs text-ink-muted">{membership && ROLE_LABELS[membership.role]}</p>
-        <button onClick={() => { setOpen(false); setPasswordOpen(true) }} className="mt-3 flex items-center gap-2 text-sm text-ink-muted hover:text-ink">
-          <KeyRound className="size-4" aria-hidden /> Change password
-        </button>
-        <button onClick={() => signOut()} className="mt-2 flex items-center gap-2 text-sm text-ink-muted hover:text-ink">
-          <LogOut className="size-4" aria-hidden /> Sign out
-        </button>
+      <div className="border-t border-sidebar-line p-4">
+        <div className="flex items-center gap-3 rounded-xl bg-white/[0.05] p-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold" aria-hidden>{initials || '?'}</span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{me?.full_name}</p>
+            <p className="truncate text-xs text-sidebar-ink">{membership && ROLE_LABELS[membership.role]}</p>
+          </div>
+        </div>
+        <div className="mt-2 space-y-0.5">
+          <button onClick={() => { setOpen(false); setPasswordOpen(true) }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-sidebar-ink transition-colors hover:bg-white/[0.06] hover:text-white">
+            <KeyRound className="size-4" aria-hidden /> Change password
+          </button>
+          <button onClick={() => signOut()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-sidebar-ink transition-colors hover:bg-white/[0.06] hover:text-white">
+            <LogOut className="size-4" aria-hidden /> Sign out
+          </button>
+        </div>
       </div>
     </nav>
   )
 
   return (
     <div className="flex min-h-full">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-line bg-white lg:block">{sidebar}</aside>
+      <div className="hidden w-64 shrink-0 bg-sidebar lg:block">
+        <aside className="sticky top-0 h-screen">{sidebar}</aside>
+      </div>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setOpen(false)}>
-          <div className="absolute inset-0 bg-ink/40" />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>{sidebar}</aside>
+          <div className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]" />
+          <aside className="absolute inset-y-0 left-0 w-72 shadow-pop" onClick={(e) => e.stopPropagation()}>{sidebar}</aside>
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
-          <button onClick={() => setOpen(!open)} aria-label="Open navigation" className="rounded-md p-1.5 hover:bg-brand-50">
-            {open ? <X className="size-5" /> : <MenuIcon className="size-5" />}
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface/90 px-4 py-3 backdrop-blur lg:hidden">
+          <button onClick={() => setOpen(!open)} aria-label="Open navigation" className="grid size-9 place-items-center rounded-lg border border-line bg-surface shadow-card">
+            {open ? <X className="size-4.5" /> : <MenuIcon className="size-4.5" />}
           </button>
-          <p className="font-semibold">Smart Queue</p>
+          <RestaurantMark name={membership?.restaurant_name ?? ''} logoUrl={branding?.theme.logo_url} className="size-8 text-xs" />
+          <p className="truncate font-bold">{membership?.restaurant_name ?? 'Smart Queue'}</p>
         </header>
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
           <Outlet />
         </main>
         <Modal open={passwordOpen} title="Change password" onClose={() => setPasswordOpen(false)}>

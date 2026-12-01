@@ -16,6 +16,7 @@ const auth: AuthValue = {
   signIn: vi.fn(),
   signOut: vi.fn(),
   selectRestaurant: vi.fn(),
+  refreshMe: vi.fn(),
 }
 
 function setup(onDone = vi.fn()) {

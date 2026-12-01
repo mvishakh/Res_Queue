@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Minus, Plus } from 'lucide-react'
+import { CheckCircle2, Minus, Plus, AlertTriangle } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useToast } from '../../components/Toast'
-import { Button, Card, ConfirmDialog, ErrorBanner, Field, Input, MessageStatusBadge, PageHeader, QueueStatusBadge, Textarea } from '../../components/ui'
+import { Button, Card, ConfirmDialog, ErrorBanner, Field, Input, MessageStatusBadge, PageHeader, QueueStatusBadge, Textarea, buttonClass, cx } from '../../components/ui'
 import { api, ApiError } from '../../lib/api'
 import { formatTime } from '../../lib/format'
 import type { QueueEntry } from '../../lib/types'
@@ -78,7 +78,7 @@ export function RegisterPage() {
                 <Button type="button" variant="secondary" aria-label="More guests" onClick={() => setSize(form.party_size + 1)}><Plus className="size-4" /></Button>
                 <div className="ml-2 hidden gap-1 sm:flex">
                   {[2, 4, 6].map((n) => (
-                    <button key={n} type="button" onClick={() => setSize(n)} className="rounded-md border border-line px-2.5 py-1 text-sm hover:bg-brand-50">{n}</button>
+                    <button key={n} type="button" onClick={() => setSize(n)} className={cx('h-10 min-w-10 rounded-control border px-3 text-sm font-semibold transition-colors', form.party_size === n ? 'border-brand-700 bg-brand-700 text-on-brand' : 'border-line bg-surface hover:border-brand-200 hover:bg-brand-50')}>{n}</button>
                   ))}
                 </div>
               </div>
@@ -86,10 +86,10 @@ export function RegisterPage() {
             <Field label="Notes (optional)">
               <Textarea rows={2} maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="e.g. high chair needed" />
             </Field>
-            <label className="flex items-start gap-3 rounded-lg border border-line bg-brand-50/50 p-3 text-sm">
-              <input type="checkbox" className="mt-0.5 size-4 accent-brand-700" checked={form.whatsapp_consent} onChange={(e) => setForm({ ...form, whatsapp_consent: e.target.checked })} />
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-brand-100 bg-brand-50/60 p-4 text-sm">
+              <input type="checkbox" className="control-check mt-0.5" checked={form.whatsapp_consent} onChange={(e) => setForm({ ...form, whatsapp_consent: e.target.checked })} />
               <span>
-                <span className="font-medium">Customer agrees to WhatsApp messages</span>
+                <span className="font-semibold">Customer agrees to WhatsApp messages</span>
                 <span className="block text-ink-muted">Menu link now, and a message when their table is ready. Without consent no messages are sent.</span>
               </span>
             </label>
@@ -99,29 +99,32 @@ export function RegisterPage() {
 
         <div className="space-y-4">
           {created && (
-            <Card className="border-green-200 p-5">
-              <div className="flex items-center gap-2 text-ok"><CheckCircle2 className="size-5" aria-hidden /><span className="font-medium">Registered</span></div>
-              <p className="mt-3 text-4xl font-bold tracking-tight text-brand-700">{created.queue_number}</p>
-              <p className="mt-1 font-medium">{created.customer.full_name} · {created.party_size} guests</p>
+            <Card className="overflow-hidden border-green-200">
+              <div className="flex items-center gap-2 bg-ok px-5 py-3 text-white"><CheckCircle2 className="size-5" aria-hidden /><span className="font-semibold">Registered</span></div>
+              <div className="p-5">
+              <p className="text-xs font-semibold tracking-wider text-ink-muted uppercase">Queue number</p>
+              <p className="mt-1 text-5xl font-extrabold tracking-tight text-accent">{created.queue_number}</p>
+              <p className="mt-2 font-semibold">{created.customer.full_name} · {created.party_size} guests</p>
               <p className="text-sm text-ink-muted">Arrived {formatTime(created.arrived_at)}</p>
               <div className="mt-3 space-y-1.5 text-sm">
                 <p className="flex items-center gap-2">Status: <QueueStatusBadge status={created.status} />{created.allocation && created.status === 'ASSIGNED' && <span className="font-medium">Table {created.allocation.table_number}</span>}</p>
                 {menuMsg && <p className="flex items-center gap-2">Menu on WhatsApp: <MessageStatusBadge status={menuMsg.status} title={menuMsg.last_error} /></p>}
               </div>
               <Button variant="secondary" size="sm" className="mt-4" onClick={() => { setCreated(null); nameRef.current?.focus() }}>Register next customer</Button>
+              </div>
             </Card>
           )}
           {duplicate && (
-            <Card className="border-amber-300 p-5">
-              <p className="font-medium text-amber-800">This number is already in the queue</p>
+            <Card className="border-amber-300 bg-warn-soft/40 p-5">
+              <p className="flex items-center gap-2 font-semibold text-amber-800"><AlertTriangle className="size-4.5" aria-hidden /> This number is already in the queue</p>
               <div className="mt-3 text-sm">
-                <p className="text-2xl font-bold text-brand-700">{duplicate.queue_number}</p>
+                <p className="text-3xl font-extrabold tracking-tight text-accent">{duplicate.queue_number}</p>
                 <p className="font-medium">{duplicate.customer.full_name} · {duplicate.party_size} guests</p>
                 <p className="text-ink-muted">Arrived {formatTime(duplicate.arrived_at)}</p>
                 <p className="mt-1"><QueueStatusBadge status={duplicate.status} /></p>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link to="/manager/waiting-list" className="inline-flex h-8 items-center rounded-lg border border-line px-3 text-sm font-medium hover:bg-brand-50">Keep existing</Link>
+                <Link to="/manager/waiting-list" className={buttonClass('secondary', 'sm')}>Keep existing</Link>
                 {duplicate.status === 'WAITING' && (
                   <Button size="sm" variant="danger" onClick={() => setConfirmReplace(true)}>Cancel it and register again</Button>
                 )}

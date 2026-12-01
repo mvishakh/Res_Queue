@@ -1,9 +1,9 @@
-import { LogOut } from 'lucide-react'
+import { Armchair, Bell, CircleCheckBig, KeyRound, LogOut } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { ChangePasswordForm } from '../../components/ChangePasswordForm'
 import { OccupancyTimer } from '../../components/OccupancyTimer'
 import { TableCard, useMarkAvailable } from '../../components/TableCard'
-import { Badge, Button, Card, EmptyState, ErrorBanner, PageHeader, Select, Spinner } from '../../components/ui'
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorBanner, PageHeader, Select, Spinner, StatusDot } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { formatTime } from '../../lib/format'
 import { useAllocations, useTables } from '../../lib/queries'
@@ -24,13 +24,19 @@ export function WaiterTablesPage() {
       {isLoading && <Spinner />}
       {tables && (
         <>
-          <p className="mb-4 text-sm text-ink-muted">
-            <span className="font-semibold text-ok">{available}</span> of {tables.length} tables available
-          </p>
+          <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+            <p className="text-sm text-ink-muted">
+              <span className="text-base font-extrabold text-ok">{available}</span> of {tables.length} tables available
+            </p>
+            <div className="flex items-center gap-4">
+              <StatusDot tone="ok">Available</StatusDot>
+              <StatusDot tone="bad">Occupied</StatusDot>
+            </div>
+          </Card>
           {tables.length === 0 ? (
-            <Card><EmptyState title="No tables configured">The restaurant owner adds tables in Settings.</EmptyState></Card>
+            <Card><EmptyState icon={Armchair} title="No tables configured">The restaurant owner adds tables in Settings.</EmptyState></Card>
           ) : (
-            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {tables.map((t) => <TableCard key={t.id} table={t} canFree />)}
             </div>
           )}
@@ -52,18 +58,18 @@ export function WaiterAvailabilityPage() {
       {error && <ErrorBanner>{errorMessage(error)}</ErrorBanner>}
       {isLoading && <Spinner />}
       {tables && (
-        <Card>
+        <Card className="overflow-hidden">
           {occupied.length === 0 ? (
-            <EmptyState title="Every table is available" />
+            <EmptyState icon={CircleCheckBig} title="Every table is available" />
           ) : (
             <ul className="divide-y divide-line">
               {occupied.map((t) => (
-                <li key={t.id} className="flex items-center gap-4 px-4 py-3">
-                  <div className="w-14 text-xl font-semibold">{t.table_number}</div>
+                <li key={t.id} className="flex flex-wrap items-center gap-4 px-5 py-4 sm:flex-nowrap">
+                  <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-bad-soft text-base font-extrabold text-red-800">{t.table_number}</div>
                   <div className="min-w-0 flex-1 text-sm">
                     {t.current ? (
                       <>
-                        <p className="flex items-center gap-2 font-medium">
+                        <p className="flex items-center gap-2 font-semibold">
                           <span className="truncate">{t.current.queue_number} · {t.current.customer_name}</span>
                           <OccupancyTimer party={t.current} className="shrink-0" />
                         </p>
@@ -99,16 +105,16 @@ export function WaiterUpdatesPage() {
       {error && <ErrorBanner>{errorMessage(error)}</ErrorBanner>}
       {isLoading && <Spinner />}
       {data && (
-        <Card>
+        <Card className="overflow-hidden">
           {data.length === 0 ? (
-            <EmptyState title="No allocations yet" />
+            <EmptyState icon={Bell} title="No allocations yet" />
           ) : (
             <ul className="divide-y divide-line">
               {data.map((a) => (
-                <li key={a.id} className="flex items-center gap-4 px-4 py-3 text-sm">
-                  <div className="w-14 text-lg font-semibold">{a.table_number}</div>
+                <li key={a.id} className="flex items-center gap-4 px-5 py-3.5 text-sm">
+                  <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-ink text-sm font-extrabold text-white">{a.table_number}</div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{a.queue_number} · {a.customer_name} · {a.party_size} guests</p>
+                    <p className="truncate font-semibold">{a.queue_number} · {a.customer_name} · {a.party_size} guests</p>
                     <p className="text-ink-muted">
                       {formatTime(a.allocated_at)}
                       {a.allocation_type === 'MANUAL_OVERRIDE' && ' · manual override'}
@@ -130,10 +136,15 @@ export function WaiterProfilePage() {
   return (
     <>
       <PageHeader title="Profile" />
-      <Card className="max-w-md space-y-4 p-5">
-        <div>
-          <p className="text-lg font-semibold">{me?.full_name}</p>
-          <p className="text-sm text-ink-muted">{me?.email}</p>
+      <Card className="max-w-md space-y-4 p-6">
+        <div className="flex items-center gap-4">
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-700 text-lg font-extrabold text-on-brand" aria-hidden>
+            {(me?.full_name ?? '').split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold">{me?.full_name}</p>
+            <p className="truncate text-sm text-ink-muted">{me?.email}</p>
+          </div>
         </div>
         <p className="text-sm">
           {membership && ROLE_LABELS[membership.role]} at <span className="font-medium">{membership?.restaurant_name}</span>
@@ -145,9 +156,9 @@ export function WaiterProfilePage() {
         )}
         <Button variant="secondary" onClick={() => signOut()}><LogOut className="size-4" aria-hidden /> Sign out</Button>
       </Card>
-      <Card className="mt-4 max-w-md p-5">
-        <h2 className="mb-4 font-semibold">Change password</h2>
-        <ChangePasswordForm />
+      <Card className="mt-4 max-w-md">
+        <CardHeader title="Change password" icon={KeyRound} />
+        <div className="p-6"><ChangePasswordForm /></div>
       </Card>
     </>
   )

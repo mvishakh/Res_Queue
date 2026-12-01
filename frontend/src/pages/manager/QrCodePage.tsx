@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Download, ExternalLink, Printer, RefreshCw } from 'lucide-react'
+import { Copy, Download, ExternalLink, Link2, Printer, QrCode, RefreshCw, ScanLine } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import { useToast } from '../../components/Toast'
-import { Badge, Button, Card, ConfirmDialog, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
+import { Badge, Button, Card, ConfirmDialog, ErrorBanner, PageHeader, Spinner, buttonClass, CardHeader } from '../../components/ui'
 import { api, apiFile, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import { isOwner } from '../../lib/roles'
@@ -111,40 +111,47 @@ h1{font-size:32px;margin:0 0 8px}p{font-size:18px;margin:0 0 24px;color:#5f5b7a}
       {info.isLoading && <Spinner />}
       {info.data && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-          <Card className="flex flex-col items-center p-6">
-            <div className="grid aspect-square w-full max-w-xs place-items-center rounded-xl border border-line bg-white">
+          <Card className="flex flex-col items-center overflow-hidden">
+            <div className="flex w-full flex-col items-center bg-brand-700 px-6 pt-6 pb-16 text-center text-on-brand">
+              <span className="grid size-10 place-items-center rounded-xl bg-white/20 ring-1 ring-white/25"><QrCode className="size-5" aria-hidden /></span>
+              <p className="mt-3 text-lg font-extrabold tracking-tight">{info.data.restaurant_name}</p>
+              <p className="text-sm opacity-90">Scan to join the waiting list</p>
+            </div>
+            <div className="-mt-12 grid aspect-square w-[calc(100%-3rem)] max-w-xs place-items-center rounded-card border border-line bg-white p-4 shadow-raised">
               {previewUrl ? <img src={previewUrl} alt={`QR code for ${info.data.join_url}`} className="w-full" /> : <Spinner label="Generating…" />}
             </div>
-            <p className="mt-3 text-center text-sm font-medium">Scan to join the {info.data.restaurant_name} waiting list</p>
+            <div className="w-full px-6 pb-6">
+            <p className="mt-4 text-center text-sm font-semibold">Scan to join the {info.data.restaurant_name} waiting list</p>
             <div className="mt-5 grid w-full grid-cols-2 gap-2">
               <Button variant="secondary" loading={download.isPending && download.variables === 'png'} onClick={() => download.mutate('png')}><Download className="size-4" /> PNG</Button>
               <Button variant="secondary" loading={download.isPending && download.variables === 'svg'} onClick={() => download.mutate('svg')}><Download className="size-4" /> SVG</Button>
               <Button className="col-span-2" onClick={print} disabled={!svg.data}><Printer className="size-4" /> Print</Button>
             </div>
             <p className="mt-3 text-center text-xs text-ink-muted">PNG for screens and messaging; SVG for sharp printing at any size.</p>
+            </div>
           </Card>
 
           <div className="space-y-6">
-            <Card className="p-5">
-              <h2 className="font-medium">Registration link</h2>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-lg bg-canvas px-3 py-2 text-sm">{info.data.join_url}</code>
+            <Card>
+              <CardHeader title="Registration link" icon={Link2} description="Where the QR code takes your guests" />
+              <div className="p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-lg border border-line bg-subtle px-3 py-2 text-[13px]">{info.data.join_url}</code>
                 <Button size="sm" variant="secondary" onClick={copy}><Copy className="size-3.5" /> Copy</Button>
-                <a href={info.data.join_url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-medium hover:bg-brand-50">
+                <a href={info.data.join_url} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}>
                   <ExternalLink className="size-3.5" /> Preview page
                 </a>
               </div>
               <p className="mt-3 text-sm text-ink-muted">
                 This link stays the same, so printed codes keep working (even if you rename the menu link). Created or last changed {formatDateTime(info.data.join_code_updated_at)}.
               </p>
+              </div>
             </Card>
 
-            <Card className="p-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-medium">Self-registration</h2>
-                {info.data.public_join_enabled ? <Badge tone="ok">On</Badge> : <Badge tone="warn">Off</Badge>}
-              </div>
-              <p className="mt-2 text-sm text-ink-muted">
+            <Card>
+              <CardHeader title="Self-registration" icon={ScanLine} actions={info.data.public_join_enabled ? <Badge tone="ok">On</Badge> : <Badge tone="warn">Off</Badge>} />
+              <div className="p-5">
+              <p className="text-sm text-ink-muted">
                 Guests join with their name, WhatsApp number and party size, get a queue number straight away, and receive the menu on WhatsApp if they agree.
                 Groups larger than 20 are asked to see the host. Entries show as “QR” on the waiting list.
               </p>
@@ -155,15 +162,18 @@ h1{font-size:32px;margin:0 0 8px}p{font-size:18px;margin:0 0 24px;color:#5f5b7a}
               ) : (
                 <p className="mt-3 text-xs text-ink-muted">Only the owner can switch this on or off.</p>
               )}
+              </div>
             </Card>
 
             {owner && (
-              <Card className="p-5">
-                <h2 className="font-medium">Generate a new link</h2>
-                <p className="mt-2 text-sm text-ink-muted">
+              <Card>
+                <CardHeader title="Generate a new link" icon={RefreshCw} />
+                <div className="p-5">
+                <p className="text-sm text-ink-muted">
                   Only needed if your QR code is being misused or was printed somewhere it shouldn't be. The current link and every printed copy will stop working.
                 </p>
                 <Button className="mt-4" variant="danger" onClick={() => setConfirmNew(true)}><RefreshCw className="size-4" /> Generate new link</Button>
+                </div>
               </Card>
             )}
           </div>

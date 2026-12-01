@@ -15,6 +15,8 @@ export interface AuthValue {
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   selectRestaurant: (restaurantId: string) => void
+  /** Re-read the account (e.g. after the restaurant is renamed) without signing in again. */
+  refreshMe: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)
@@ -106,13 +108,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (err) throw new Error(err.message === 'Invalid login credentials' ? 'Incorrect email or password' : err.message)
   }, [])
 
+  const refreshMe = useCallback(async () => {
+    try {
+      setMe(await api<Me>('/auth/me'))
+    } catch {
+      /* keep the current account details; the next sign-in refreshes them */
+    }
+  }, [])
+
   const signOut = useCallback(async () => {
     await supabase?.auth.signOut()
   }, [])
 
   const value = useMemo<AuthValue>(
-    () => ({ status, me, membership, error, signIn, signOut, selectRestaurant }),
-    [status, me, membership, error, signIn, signOut, selectRestaurant],
+    () => ({ status, me, membership, error, signIn, signOut, selectRestaurant, refreshMe }),
+    [status, me, membership, error, signIn, signOut, selectRestaurant, refreshMe],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -82,14 +82,14 @@ export function JoinPage() {
   return (
     <div className="mx-auto flex min-h-full max-w-md flex-col px-5 py-8">
       <header className="mb-6 text-center">
-        {info.data.theme.logo_url && <img src={info.data.theme.logo_url} alt="" className="mx-auto mb-3 size-16 rounded-full bg-white object-cover" />}
-        <h1 className="text-2xl font-bold tracking-tight text-secondary">{info.data.restaurant_name}</h1>
+        {info.data.theme.logo_url && <img src={info.data.theme.logo_url} alt="" className="mx-auto mb-4 size-20 rounded-2xl bg-white object-cover shadow-raised ring-4 ring-white" />}
+        <h1 className="text-[28px] font-extrabold tracking-tight text-secondary">{info.data.restaurant_name}</h1>
         {info.data.theme.welcome_message && <p className="mt-2 text-sm">{info.data.theme.welcome_message}</p>}
-        <p className="mt-1 text-sm text-ink-muted">Join the waiting list</p>
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800">Join the waiting list</p>
       </header>
 
       {result ? (
-        <div className="rounded-2xl border border-green-200 bg-green-50/50 p-6 text-center" role="status">
+        <div className="rounded-card border border-green-200 bg-surface p-7 text-center shadow-raised" role="status">
           <CheckCircle2 className="mx-auto size-10 text-ok" aria-hidden />
           {result.status === 'ASSIGNED' && result.table_number ? (
             <>
@@ -112,11 +112,11 @@ export function JoinPage() {
           </p>
         </div>
       ) : !info.data.accepting ? (
-        <div className="rounded-2xl border border-line p-6 text-center text-sm text-ink-muted">
+        <div className="rounded-card border border-line bg-surface p-6 text-center text-sm text-ink-muted shadow-card">
           Online registration is closed right now. Please see the host at the entrance.
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={submit} className="space-y-5 rounded-card border border-line bg-surface p-5 shadow-raised sm:p-6">
           {join.error && <ErrorBanner>{errorMessage(join.error)}</ErrorBanner>}
           <Field label="Your name">
             <Input required maxLength={120} autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -131,8 +131,8 @@ export function JoinPage() {
               <Button type="button" variant="secondary" size="lg" aria-label="More guests" onClick={() => setSize(form.party_size + 1)}><Plus className="size-5" /></Button>
             </div>
           </Field>
-          <label className="flex items-start gap-3 rounded-xl border border-line bg-brand-50/50 p-3 text-sm">
-            <input type="checkbox" className="mt-0.5 size-5 accent-brand-700" checked={form.whatsapp_consent} onChange={(e) => setForm({ ...form, whatsapp_consent: e.target.checked })} />
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-brand-100 bg-brand-50/60 p-4 text-sm">
+            <input type="checkbox" className="control-check mt-0.5" checked={form.whatsapp_consent} onChange={(e) => setForm({ ...form, whatsapp_consent: e.target.checked })} />
             <span>Send me the menu and my table number on WhatsApp.</span>
           </label>
           <Button type="submit" size="lg" className="w-full" loading={join.isPending}>Join the waiting list</Button>

@@ -8,7 +8,7 @@ import { LoginPage } from '../pages/LoginPage'
 function renderLogin(signIn = vi.fn().mockResolvedValue(undefined)) {
   const auth: AuthValue = {
     status: 'signed-out', me: null, membership: null, error: null,
-    signIn, signOut: vi.fn(), selectRestaurant: vi.fn(),
+    signIn, signOut: vi.fn(), selectRestaurant: vi.fn(), refreshMe: vi.fn(),
   }
   render(
     <AuthContext.Provider value={auth}>

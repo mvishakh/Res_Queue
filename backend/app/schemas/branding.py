@@ -6,7 +6,7 @@ HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_low
 
 # Fonts a restaurant may choose. Each is a Google Fonts family the frontend loads on demand.
 FONT_CHOICES = [
-    "Inter", "Poppins", "Roboto", "Open Sans", "Lato", "Montserrat", "Nunito", "Source Sans 3",
+    "Plus Jakarta Sans", "Inter", "Poppins", "Roboto", "Open Sans", "Lato", "Montserrat", "Nunito", "Source Sans 3",
     "Playfair Display", "Merriweather", "Lora", "DM Sans",
 ]
 

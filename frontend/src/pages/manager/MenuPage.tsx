@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Copy, ExternalLink, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Copy, ExternalLink, ImagePlus, Link2, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useToast } from '../../components/Toast'
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Textarea } from '../../components/ui'
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, buttonClass, cx, Toggle } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { formatPrice } from '../../lib/format'
 import { useMenu, useRestaurant } from '../../lib/queries'
@@ -83,44 +83,47 @@ export function MenuPage() {
       {error && <ErrorBanner>{errorMessage(error)}</ErrorBanner>}
       {menu && (
         <Card className="mb-6 flex flex-wrap items-center gap-3 p-4 text-sm">
-          <span className="font-medium">Public menu link</span>
-          <code className="min-w-0 flex-1 truncate rounded bg-canvas px-2 py-1">{menu.menu_url}</code>
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-white"><Link2 className="size-4.5" aria-hidden /></span>
+          <span className="font-bold">Public menu link</span>
+          <code className="min-w-0 flex-1 truncate rounded-lg border border-line bg-subtle px-3 py-1.5 text-[13px]">{menu.menu_url}</code>
           {!menu.menu_published && <Badge tone="warn">Unpublished — enable in Settings</Badge>}
           <Button size="sm" variant="secondary" onClick={() => navigator.clipboard?.writeText(menu.menu_url).then(() => toast('Link copied'))}><Copy className="size-3.5" /> Copy</Button>
-          <a href={menu.menu_url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 font-medium hover:bg-brand-50"><ExternalLink className="size-3.5" /> Preview</a>
+          <a href={menu.menu_url} target="_blank" rel="noreferrer" className={buttonClass('secondary', 'sm')}><ExternalLink className="size-3.5" /> Preview</a>
         </Card>
       )}
       {isLoading && <Spinner />}
-      {menu && menu.categories.length === 0 && <Card><EmptyState title="Your menu is empty">Add a category such as “Starters”, then add dishes to it.</EmptyState></Card>}
+      {menu && menu.categories.length === 0 && <Card><EmptyState icon={UtensilsCrossed} title="Your menu is empty">Add a category such as “Starters”, then add dishes to it.</EmptyState></Card>}
       <div className="space-y-6">
         {menu?.categories.map((c) => (
-          <Card key={c.id}>
-            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-              <h2 className="font-semibold">{c.name}</h2>
+          <Card key={c.id} className="overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-5 py-4">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-white"><UtensilsCrossed className="size-4.5" aria-hidden /></span>
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-bold tracking-tight">{c.name}</h2>
+                {c.description && <p className="truncate text-xs text-ink-muted">{c.description}</p>}
+              </div>
               {!c.is_active && <Badge>Hidden</Badge>}
-              <span className="text-sm text-ink-muted">{c.items.length} items</span>
+              <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-ink-muted">{c.items.length} items</span>
               <div className="ml-auto flex gap-1">
                 <Button size="sm" variant="ghost" onClick={() => { setFormError(null); setCatDraft({ id: c.id, name: c.name, description: c.description ?? '' }) }} aria-label={`Rename ${c.name}`}><Pencil className="size-3.5" /></Button>
                 <Button size="sm" variant="ghost" onClick={() => setDeleting({ kind: 'category', id: c.id, name: c.name })} aria-label={`Delete ${c.name}`}><Trash2 className="size-3.5" /></Button>
                 <Button size="sm" variant="secondary" onClick={() => openItem(c)}><Plus className="size-3.5" /> Add item</Button>
               </div>
             </div>
-            {c.items.length === 0 ? <EmptyState title="No items in this category" /> : (
+            {c.items.length === 0 ? <EmptyState icon={ImagePlus} title="No items in this category" /> : (
               <ul className="divide-y divide-line">
                 {c.items.map((i) => (
-                  <li key={i.id} className="flex items-center gap-3 px-4 py-3">
-                    {i.image_url ? <img src={i.image_url} alt="" className="size-14 shrink-0 rounded-lg object-cover" /> : <div className="grid size-14 shrink-0 place-items-center rounded-lg bg-canvas text-ink-muted"><ImagePlus className="size-5" /></div>}
+                  <li key={i.id} className={cx('flex flex-wrap items-center gap-3 px-5 py-3.5 transition-colors hover:bg-subtle/60 sm:flex-nowrap', !i.is_available && 'opacity-60')}>
+                    {i.image_url ? <img src={i.image_url} alt="" className="size-16 shrink-0 rounded-xl object-cover shadow-card" /> : <div className="grid size-16 shrink-0 place-items-center rounded-xl border border-dashed border-line bg-subtle text-ink-muted"><ImagePlus className="size-5" /></div>}
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 font-medium">
+                      <p className="flex items-center gap-2 font-semibold">
                         {i.dietary_type && <DietDot type={i.dietary_type} />}
                         <span className="truncate">{i.name}</span>
                       </p>
                       {i.description && <p className="truncate text-sm text-ink-muted">{i.description}</p>}
                     </div>
-                    <span className="font-medium tabular-nums">{formatPrice(i.price, currency)}</span>
-                    <label className="flex items-center gap-1.5 text-xs text-ink-muted">
-                      <input type="checkbox" className="accent-brand-700" checked={i.is_available} onChange={() => toggleAvailable.mutate(i)} /> Available
-                    </label>
+                    <span className="rounded-lg bg-brand-50 px-2.5 py-1 text-sm font-bold text-brand-800 tabular-nums">{formatPrice(i.price, currency)}</span>
+                    <Toggle checked={i.is_available} onChange={() => toggleAvailable.mutate(i)} label={<span className="text-xs font-medium text-ink-muted">Available</span>} />
                     <Button size="sm" variant="ghost" onClick={() => openItem(c, i)} aria-label={`Edit ${i.name}`}><Pencil className="size-3.5" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => setDeleting({ kind: 'item', id: i.id, name: i.name })} aria-label={`Delete ${i.name}`}><Trash2 className="size-3.5" /></Button>
                   </li>
@@ -164,9 +167,9 @@ export function MenuPage() {
               </Select>
             </Field>
             <Field label="Photo (optional)" hint="JPEG, PNG or WebP, up to 5 MB">
-              <Input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />
+              <Input type="file" accept="image/jpeg,image/png,image/webp" className="file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-800" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />
             </Field>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-brand-700" checked={itemDraft.is_available} onChange={(e) => setItemDraft({ ...itemDraft, is_available: e.target.checked })} /> Available today</label>
+            <Toggle checked={itemDraft.is_available} onChange={(v) => setItemDraft({ ...itemDraft, is_available: v })} label="Available today" />
             <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setItemDraft(null)}>Cancel</Button><Button type="submit" loading={saveItem.isPending}>Save item</Button></div>
           </form>
         )}

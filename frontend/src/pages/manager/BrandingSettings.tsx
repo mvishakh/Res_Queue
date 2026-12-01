@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ImageUp, RotateCcw, Trash2 } from 'lucide-react'
+import { ImageUp, Palette, RotateCcw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useToast } from '../../components/Toast'
-import { Button, Card, ErrorBanner, Field, Input, Select, Spinner, Textarea } from '../../components/ui'
+import { Button, Card, CardHeader, ErrorBanner, Field, Input, Select, Spinner, Textarea } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { useBranding } from '../../lib/queries'
 import type { BrandingInput, BrandingSettings as Settings } from '../../lib/types'
@@ -76,8 +76,10 @@ function BrandingForm({ settings }: { settings: Settings }) {
 
   return (
     <div className="grid max-w-5xl gap-6 lg:grid-cols-[1fr_20rem]">
-      <Card className="p-5">
-        <form onSubmit={submit} className="space-y-5">
+      <Card>
+        <CardHeader title="Branding" icon={Palette} description="Colours, font, logo and welcome message for this restaurant" />
+        <form onSubmit={submit}>
+          <div className="space-y-5 p-6">
           {error && <ErrorBanner>{error}</ErrorBanner>}
           <p className="text-sm text-ink-muted">
             Your guests see this on the QR registration page and digital menu, and your staff see it in their dashboards.
@@ -91,7 +93,7 @@ function BrandingForm({ settings }: { settings: Settings }) {
                   <input
                     type="color"
                     aria-label={`${label} colour picker`}
-                    className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-white p-1"
+                    className="h-[42px] w-12 shrink-0 cursor-pointer rounded-control border border-line bg-surface p-1 shadow-card"
                     value={effective(key)}
                     onChange={(e) => setForm({ ...form, [key]: e.target.value })}
                   />
@@ -136,15 +138,18 @@ function BrandingForm({ settings }: { settings: Settings }) {
             />
           </div>
 
-          <Button type="submit" loading={save.isPending}>Save branding</Button>
+          </div>
+          <div className="flex justify-end border-t border-line bg-subtle/60 px-6 py-4">
+            <Button type="submit" loading={save.isPending}>Save branding</Button>
+          </div>
         </form>
       </Card>
 
       {/* Live preview of the guest page with the unsaved values */}
       <div className="lg:sticky lg:top-6 lg:self-start">
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-muted">Guest page preview</p>
+        <p className="mb-2 text-[11px] font-semibold tracking-wider text-ink-muted uppercase">Guest page preview</p>
         <div
-          className="overflow-hidden rounded-2xl border border-line p-5 text-center shadow-sm"
+          className="overflow-hidden rounded-card border border-line p-6 text-center shadow-raised"
           style={{ background: effective('background_color'), color: effective('text_color'), fontFamily: `"${font}", ui-sans-serif, system-ui, sans-serif` }}
           aria-label="Branding preview"
         >
@@ -169,7 +174,7 @@ function AssetField({ label, hint, accept, url, busy, onFile, onRemove }: {
     <Field label={label} hint={hint}>
       <div className="flex items-center gap-3">
         {url ? <img src={url} alt={`Current ${label.toLowerCase()}`} className="size-12 rounded-lg border border-line bg-white object-contain" /> : <div className="grid size-12 place-items-center rounded-lg border border-dashed border-line text-xs text-ink-muted">None</div>}
-        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-medium hover:bg-brand-50">
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-sm font-semibold shadow-card hover:bg-brand-50">
           <ImageUp className="size-4" aria-hidden /> {busy ? 'Uploading…' : url ? 'Replace' : 'Upload'}
           <input
             type="file" accept={accept} className="sr-only" disabled={busy}

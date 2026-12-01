@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { RotateCcw, Users } from 'lucide-react'
+import { RotateCcw, Sofa } from 'lucide-react'
 import { api, errorMessage } from '../lib/api'
 import { formatTime } from '../lib/format'
 import { anchorTimer } from '../lib/queries'
 import type { DiningTable, MarkAvailableResult } from '../lib/types'
 import { OccupancyTimer } from './OccupancyTimer'
+import { TableGlyph } from './TableGlyph'
 import { useToast } from './Toast'
 import { Badge, Button, Card, cx } from './ui'
 
@@ -55,32 +56,34 @@ export function TableCard({ table, canFree, canUndo = true }: { table: DiningTab
   const busy = markAvailable.isPending && markAvailable.variables?.id === table.id
 
   return (
-    <Card className={cx('flex flex-col p-4', available && 'border-green-200 bg-green-50/40')}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-2xl font-semibold tracking-tight">{table.table_number}</p>
-          <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-muted">
-            <Users className="size-3.5" aria-hidden /> Seats {table.capacity}
-          </p>
-        </div>
-        {available ? <Badge tone="ok">Available</Badge> : table.current && <OccupancyTimer party={table.current} />}
+    <Card className={cx('flex flex-col p-4 transition-shadow hover:shadow-raised', !available && 'border-red-200')}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-lg font-extrabold tracking-tight">{table.table_number}</p>
+        {available ? <Badge tone="ok">Available</Badge> : table.current ? <OccupancyTimer party={table.current} /> : <Badge tone="bad">Occupied</Badge>}
       </div>
 
-      <div className="mt-3 min-h-[3.25rem] flex-1 text-sm">
+      <div className="my-2 flex justify-center">
+        <TableGlyph seats={table.capacity} label={table.table_number} occupied={!available} />
+      </div>
+      <p className="flex items-center justify-center gap-1.5 text-sm font-medium text-ink-muted">
+        <Sofa className="size-4" aria-hidden /> {table.capacity} {table.capacity === 1 ? 'Seat' : 'Seats'}
+      </p>
+
+      <div className="mt-3 min-h-[3.5rem] flex-1 rounded-xl bg-subtle px-3 py-2.5 text-sm">
         {table.current ? (
           <>
-            <p className="font-medium">
+            <p className="truncate font-semibold">
               <span className="text-brand-700">{table.current.queue_number}</span> · {table.current.customer_name}
             </p>
-            <p className="text-ink-muted">
+            <p className="text-xs text-ink-muted">
               {table.current.party_size} {table.current.party_size === 1 ? 'guest' : 'guests'} · since {formatTime(table.current.allocated_at)}
               {table.current.allocation_type === 'MANUAL_OVERRIDE' && ' · manual'}
             </p>
           </>
         ) : available ? (
-          <p className="text-ink-muted">Ready for the next matching party</p>
+          <p className="flex h-full items-center text-ink-muted">Ready for the next matching party</p>
         ) : (
-          <p className="text-ink-muted">In use</p>
+          <p className="flex h-full items-center text-ink-muted">In use</p>
         )}
       </div>
 

@@ -1,10 +1,18 @@
 @import "tailwindcss";
 
+/*
+ * Smart Queue design system.
+ *
+ * Every page consumes these tokens through Tailwind utilities (bg-brand-700, text-ink,
+ * shadow-card, rounded-card, …) and the shared components in src/components/ui.tsx.
+ * Brand, surface and font tokens are platform defaults only: each restaurant's branding
+ * overrides them at runtime from the database (src/lib/theme.ts). Never put restaurant values here.
+ */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Typography — loaded in index.html */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  /* Platform default identity (purple & white). Each restaurant's branding overrides these
-     at runtime from the database — see src/lib/theme.ts. Never put restaurant values here. */
+  /* Brand scale (derived from the restaurant's primary colour at runtime) */
   --color-brand-50: #f5f3ff;
   --color-brand-100: #ede9fe;
   --color-brand-200: #ddd6fe;
@@ -18,13 +26,37 @@
   --color-secondary: #4c1d95;
   --color-accent: #6d28d9;
 
-  --color-ink: #1e1b3a;          /* primary text: dark navy */
-  --color-ink-muted: #5f5b7a;
-  --color-canvas: #f7f6fb;       /* page background: very light grey */
-  --color-line: #e7e5f0;
+  /* Neutrals */
+  --color-ink: #1e1b3a;          /* primary text */
+  --color-ink-muted: #5f5b7a;    /* secondary text */
+  --color-canvas: #f7f6fb;       /* page background */
+  --color-line: #e7e5f0;         /* borders and dividers */
+  --color-surface: #ffffff;      /* cards, inputs */
+  --color-subtle: #f8f8fb;       /* table headers, quiet fills */
 
-  --color-ok: #16a34a;           /* available */
+  /* Navigation shell (platform chrome; works with any restaurant brand) */
+  --color-sidebar: #12111a;
+  --color-sidebar-line: #262433;
+  --color-sidebar-ink: #a5a3b8;
+
+  /* Status */
+  --color-ok: #16a34a;
   --color-ok-soft: #dcfce7;
+  --color-warn: #d97706;
+  --color-warn-soft: #fef3c7;
+  --color-bad: #dc2626;
+  --color-bad-soft: #fee2e2;
+  --color-info: #2563eb;
+  --color-info-soft: #dbeafe;
+
+  /* Radius */
+  --radius-control: 0.75rem;     /* buttons, inputs, tabs */
+  --radius-card: 1rem;           /* cards, panels, dialogs */
+
+  /* Elevation — subtle by design */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.05);
+  --shadow-raised: 0 4px 6px -2px rgb(16 24 40 / 0.05), 0 12px 24px -4px rgb(16 24 40 / 0.08);
+  --shadow-pop: 0 24px 48px -12px rgb(16 24 40 / 0.22);
 }
 
 html,
@@ -35,9 +67,37 @@ body,
 
 body {
   @apply bg-canvas text-ink antialiased;
+  font-feature-settings: "cv11", "ss01";
 }
 
 :focus-visible {
   outline: 2px solid var(--color-brand-600);
   outline-offset: 2px;
+}
+
+@layer components {
+  /* Data tables: one look for every list on every page */
+  .data-table {
+    @apply w-full text-sm;
+  }
+  .data-table thead {
+    @apply bg-subtle text-left text-[11px] font-semibold tracking-wider text-ink-muted uppercase;
+  }
+  .data-table th {
+    @apply px-4 py-3 font-semibold whitespace-nowrap;
+  }
+  .data-table td {
+    @apply px-4 py-3.5 align-middle;
+  }
+  .data-table tbody tr {
+    @apply border-t border-line transition-colors;
+  }
+  .data-table tbody tr:hover {
+    @apply bg-subtle/70;
+  }
+
+  /* Native checkbox / radio in the brand colour */
+  .control-check {
+    @apply size-4.5 shrink-0 cursor-pointer rounded accent-brand-700;
+  }
 }

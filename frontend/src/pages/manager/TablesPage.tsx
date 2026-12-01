@@ -1,5 +1,6 @@
+import { Armchair, Settings2 } from 'lucide-react'
 import { TableCard } from '../../components/TableCard'
-import { Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
+import { buttonClass, Card, EmptyState, ErrorBanner, PageHeader, Spinner, StatusDot } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { useTables } from '../../lib/queries'
 import { useAuth } from '../../auth/AuthContext'
@@ -18,19 +19,25 @@ export function TablesPage() {
       <PageHeader
         title="Tables Overview"
         description="Live table availability and allocations. Waiters mark tables available from their dashboard; allocation is automatic."
-        actions={isOwner(membership?.role) ? <Link to="/manager/settings?tab=tables" className="inline-flex h-10 items-center rounded-lg border border-line bg-white px-4 text-sm font-medium hover:bg-brand-50">Configure tables</Link> : undefined}
+        actions={isOwner(membership?.role) ? <Link to="/manager/settings?tab=tables" className={buttonClass('secondary')}><Settings2 className="size-4" aria-hidden /> Configure tables</Link> : undefined}
       />
       {error && <ErrorBanner>{errorMessage(error)}</ErrorBanner>}
       {isLoading && <Spinner />}
       {tables && (
         <>
-          <p className="mb-4 text-sm text-ink-muted">
-            <span className="font-semibold text-ok">{available.length}</span> of {tables.length} tables available · {seats} seats in total
-          </p>
+          <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+            <p className="text-sm text-ink-muted">
+              <span className="text-base font-extrabold text-ok">{available.length}</span> of {tables.length} tables available · {seats} seats in total
+            </p>
+            <div className="flex items-center gap-4">
+              <StatusDot tone="ok">Available</StatusDot>
+              <StatusDot tone="bad">Occupied</StatusDot>
+            </div>
+          </Card>
           {tables.length === 0 ? (
-            <Card><EmptyState title="No tables configured">{isOwner(membership?.role) ? 'Add tables in Settings.' : 'Ask the owner to add tables.'}</EmptyState></Card>
+            <Card><EmptyState icon={Armchair} title="No tables configured">{isOwner(membership?.role) ? 'Add tables in Settings.' : 'Ask the owner to add tables.'}</EmptyState></Card>
           ) : (
-            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
               {tables.map((t) => <TableCard key={t.id} table={t} canFree={false} />)}
             </div>
           )}

@@ -1,3 +1,4 @@
+import { ListOrdered } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
@@ -28,14 +29,17 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm">
+    <div className="relative flex min-h-full items-center justify-center overflow-hidden px-4 py-12">
+      {/* soft background shapes */}
+      <div className="pointer-events-none absolute -top-40 -left-40 size-[28rem] rounded-full bg-brand-100/70 blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute -right-32 -bottom-40 size-[26rem] rounded-full bg-[#dbeafe]/70 blur-3xl" aria-hidden />
+      <div className="relative w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-brand-700 font-bold text-on-brand">SQ</div>
-          <h1 className="text-2xl font-semibold tracking-tight">Smart Queue</h1>
+          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-brand-700 text-on-brand shadow-raised"><ListOrdered className="size-7" aria-hidden /></div>
+          <h1 className="text-[28px] font-extrabold tracking-tight">Smart Queue</h1>
           <p className="mt-1 text-sm text-ink-muted">Staff sign in</p>
         </div>
-        <Card className="p-6">
+        <Card className="p-7 shadow-raised">
           <form onSubmit={submit} className="space-y-4">
             {(error || (status === 'error' && authError)) && <ErrorBanner>{error ?? authError}</ErrorBanner>}
             <Field label="Email"><Input type="email" required autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
