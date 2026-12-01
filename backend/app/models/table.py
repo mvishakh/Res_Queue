@@ -4,7 +4,7 @@ from datetime import datetime
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, CreatedAt, Timestamps, UUIDPrimaryKey, pg_enum
+from app.models.base import Base, CreatedAt, Timestamps, UUIDPrimaryKey, pg_enum, same_restaurant_fk, tenant_key
 from app.models.enums import AllocationEndReason, AllocationStatus, AllocationType, TableStatus
 from app.models.queue import QueueEntry
 
@@ -12,6 +12,7 @@ from app.models.queue import QueueEntry
 class DiningTable(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "dining_tables"
     __table_args__ = (
+        tenant_key("dining_tables"),
         Index(
             "uq_dining_tables_number_per_restaurant",
             "restaurant_id",
@@ -51,6 +52,9 @@ class TableAllocation(UUIDPrimaryKey, CreatedAt, Base):
 
     __tablename__ = "table_allocations"
     __table_args__ = (
+        tenant_key("table_allocations"),
+        same_restaurant_fk("table_allocations", "table_id", "dining_tables"),
+        same_restaurant_fk("table_allocations", "queue_entry_id", "queue_entries"),
         Index(
             "uq_table_allocations_one_active_per_table",
             "table_id",
@@ -94,4 +98,4 @@ class TableAllocation(UUIDPrimaryKey, CreatedAt, Base):
     occupancy_duration_seconds: Mapped[int | None] = mapped_column(Integer)
 
     table: Mapped[DiningTable] = relationship(foreign_keys=[table_id], lazy="joined")
-    queue_entry: Mapped[QueueEntry] = relationship(lazy="joined")
+    queue_entry: Mapped[QueueEntry] = relationship(foreign_keys=[queue_entry_id], lazy="joined")

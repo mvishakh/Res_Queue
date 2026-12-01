@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { Button, ErrorBanner, Field, FullPageMessage, Input, Spinner } from '../components/ui'
 import { api, ApiError, errorMessage } from '../lib/api'
+import { useRestaurantTheme } from '../lib/theme'
 import type { PublicJoinInfo, PublicJoinResult } from '../lib/types'
 
 /**
@@ -22,6 +23,8 @@ export function JoinPage() {
     // Retry network/server hiccups once; an unknown or replaced code (404) is final.
     retry: (count, error) => !(error instanceof ApiError && error.status > 0 && error.status < 500) && count < 1,
   })
+  // One shared page for every restaurant: its name, logo, colours and font come from the API.
+  useRestaurantTheme(info.data?.theme, info.data ? `${info.data.restaurant_name} · Join the waiting list` : undefined)
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     if (!info.isLoading) return
@@ -57,6 +60,8 @@ export function JoinPage() {
         {slow && <p className="mt-3">Connecting to the restaurant — this can take up to a minute. Please keep this page open.</p>}
       </FullPageMessage>
     )
+  if (info.error instanceof ApiError && info.error.code === 'restaurant_inactive')
+    return <FullPageMessage title="Not available right now">{info.error.message}</FullPageMessage>
   if (info.error instanceof ApiError && info.error.status === 404)
     return <FullPageMessage title="This QR code isn't valid">Please ask the restaurant staff to add you to the waiting list.</FullPageMessage>
   if (info.error || !info.data)
@@ -75,10 +80,11 @@ export function JoinPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-full max-w-md flex-col bg-white px-5 py-8">
+    <div className="mx-auto flex min-h-full max-w-md flex-col px-5 py-8">
       <header className="mb-6 text-center">
-        {info.data.logo_url && <img src={info.data.logo_url} alt="" className="mx-auto mb-3 size-16 rounded-full object-cover" />}
-        <h1 className="text-2xl font-bold tracking-tight">{info.data.restaurant_name}</h1>
+        {info.data.theme.logo_url && <img src={info.data.theme.logo_url} alt="" className="mx-auto mb-3 size-16 rounded-full bg-white object-cover" />}
+        <h1 className="text-2xl font-bold tracking-tight text-secondary">{info.data.restaurant_name}</h1>
+        {info.data.theme.welcome_message && <p className="mt-2 text-sm">{info.data.theme.welcome_message}</p>}
         <p className="mt-1 text-sm text-ink-muted">Join the waiting list</p>
       </header>
 
@@ -88,14 +94,14 @@ export function JoinPage() {
           {result.status === 'ASSIGNED' && result.table_number ? (
             <>
               <p className="mt-3 text-lg font-semibold">Your table is ready!</p>
-              <p className="mt-1 text-4xl font-bold text-brand-700">Table {result.table_number}</p>
+              <p className="mt-1 text-4xl font-bold text-accent">Table {result.table_number}</p>
               <p className="mt-3 text-sm text-ink-muted">Queue number {result.queue_number} · {result.party_size} guests. Please let the host know you've arrived.</p>
             </>
           ) : (
             <>
               <p className="mt-3 text-lg font-semibold">You're on the waiting list</p>
               <p className="mt-2 text-sm text-ink-muted">Your queue number</p>
-              <p className="text-5xl font-bold tracking-tight text-brand-700">{result.queue_number}</p>
+              <p className="text-5xl font-bold tracking-tight text-accent">{result.queue_number}</p>
               <p className="mt-3 text-sm text-ink-muted">{result.party_size} {result.party_size === 1 ? 'guest' : 'guests'}</p>
             </>
           )}

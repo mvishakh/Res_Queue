@@ -30,6 +30,13 @@ class ValidationFailed(AppError):
     code = "validation_failed"
 
 
+class RestaurantUnavailable(AppError):
+    """A public page of a restaurant that has been deactivated."""
+
+    status_code = 403
+    code = "restaurant_inactive"
+
+
 class PermissionDenied(AppError):
     status_code = 403
     code = "forbidden"

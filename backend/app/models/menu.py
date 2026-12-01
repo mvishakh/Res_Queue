@@ -4,13 +4,13 @@ from decimal import Decimal
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, Timestamps, UUIDPrimaryKey, pg_enum
+from app.models.base import Base, Timestamps, UUIDPrimaryKey, pg_enum, same_restaurant_fk, tenant_key
 from app.models.enums import DietaryType
 
 
 class MenuCategory(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "menu_categories"
-    __table_args__ = (UniqueConstraint("restaurant_id", "name"),)
+    __table_args__ = (UniqueConstraint("restaurant_id", "name"), tenant_key("menu_categories"))
 
     restaurant_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False, index=True
@@ -23,7 +23,10 @@ class MenuCategory(UUIDPrimaryKey, Timestamps, Base):
 
 class MenuItem(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "menu_items"
-    __table_args__ = (CheckConstraint("price >= 0", name="price_non_negative"),)
+    __table_args__ = (
+        CheckConstraint("price >= 0", name="price_non_negative"),
+        same_restaurant_fk("menu_items", "category_id", "menu_categories", ondelete="CASCADE"),
+    )
 
     restaurant_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False, index=True

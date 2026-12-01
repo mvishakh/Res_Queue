@@ -19,6 +19,7 @@
   - **Waiter Dashboard** — table grid, one-tap *Mark as Available*, allocation updates, profile. Nothing else.
 - **No customer dashboard, login or app.** Customers interact through WhatsApp, the public menu page and — optionally — a one-form **QR self-registration** page.
 - **Built-in QR code per restaurant:** generated automatically when the restaurant is created, downloadable as PNG/SVG, printable, with a stable registration link (`/join/<code>`). Guests scan, enter name, WhatsApp number and party size, and get a queue number straight away.
+- **Multi-tenant SaaS:** one shared app for every restaurant. Each restaurant's name, logo, colours, font, favicon and welcome message are loaded from the database and applied at runtime. Onboarding a restaurant needs no code change or new deployment ([details](docs/MULTI_TENANT_ARCHITECTURE.md)).
 - **Automatic allocation** in a PostgreSQL transaction with row locks, partial unique indexes and a capacity trigger.
 - **Exactly two table statuses:** `AVAILABLE`, `OCCUPIED`.
 - **Table occupancy timer:** a live HH:MM:SS on every occupied table, counted from the server-recorded seating time; it stops when the table is marked available and the duration is saved for history.
@@ -88,7 +89,7 @@ npm run dev                                           # http://localhost:5173
 ### Tests
 
 ```bash
-cd backend && pytest            # 108 tests; needs the docker Postgres on port 54329 (or set TEST_DATABASE_URL)
+cd backend && pytest            # 122 tests; needs the docker Postgres on port 54329 (or set TEST_DATABASE_URL)
 cd frontend && npm test         # route protection & role redirection
 cd frontend && npm run build    # type-check + production build
 ```
@@ -105,7 +106,7 @@ Backend: [backend/.env.example](backend/.env.example) · Frontend: [frontend/.en
 
 ## Documentation
 
-[System architecture](docs/SYSTEM_ARCHITECTURE.md) · [Database schema](docs/DATABASE_SCHEMA.md) · [API](docs/API_DOCUMENTATION.md) · [Queue allocation logic](docs/QUEUE_ALLOCATION_LOGIC.md) · [Dashboard roles](docs/DASHBOARD_ROLES.md)
+[Multi-tenant architecture](docs/MULTI_TENANT_ARCHITECTURE.md) · [System architecture](docs/SYSTEM_ARCHITECTURE.md) · [Database schema](docs/DATABASE_SCHEMA.md) · [API](docs/API_DOCUMENTATION.md) · [Queue allocation logic](docs/QUEUE_ALLOCATION_LOGIC.md) · [Dashboard roles](docs/DASHBOARD_ROLES.md)
 
 ## Out of scope (by design)
 

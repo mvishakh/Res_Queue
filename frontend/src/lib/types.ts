@@ -195,9 +195,41 @@ export interface Menu {
   categories: MenuCategory[]
 }
 
+/** A restaurant's resolved look and feel (saved values with platform defaults filled in). */
+export interface Theme {
+  primary_color: string
+  on_primary_color: string
+  secondary_color: string
+  accent_color: string
+  background_color: string
+  text_color: string
+  font_family: string
+  welcome_message: string | null
+  logo_url: string | null
+  favicon_url: string | null
+}
+
+/** Owner-editable branding; null = platform default. */
+export interface BrandingInput {
+  primary_color: string | null
+  secondary_color: string | null
+  accent_color: string | null
+  background_color: string | null
+  text_color: string | null
+  font_family: string | null
+  welcome_message: string | null
+}
+
+export interface BrandingSettings {
+  theme: Theme
+  saved: BrandingInput
+  defaults: Theme
+  font_choices: string[]
+}
+
 export interface PublicMenu {
   restaurant_name: string
-  logo_url: string | null
+  theme: Theme
   address: string | null
   currency: string
   intro: string | null
@@ -217,7 +249,7 @@ export interface Restaurant {
   timezone: string
   default_phone_region: string
   currency: string
-  logo_url: string | null
+  is_active: boolean
   menu_published: boolean
   menu_intro: string | null
 }
@@ -261,7 +293,7 @@ export interface QrInfo {
 
 export interface PublicJoinInfo {
   restaurant_name: string
-  logo_url: string | null
+  theme: Theme
   accepting: boolean
   max_party_size: number
 }

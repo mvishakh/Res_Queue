@@ -4,6 +4,7 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import DietaryType
+from app.schemas.branding import Theme
 
 
 class CategoryIn(BaseModel):
@@ -87,7 +88,7 @@ class PublicCategory(BaseModel):
 
 class PublicMenuOut(BaseModel):
     restaurant_name: str
-    logo_url: str | None
+    theme: Theme
     address: str | None
     currency: str
     intro: str | None

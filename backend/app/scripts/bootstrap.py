@@ -64,7 +64,7 @@ def main() -> None:
                 if args.password_file:
                     password = secrets.token_urlsafe(18)
                     with open(args.password_file, "w", encoding="utf-8") as fh:
-                        fh.write(f"ResQ / Smart Queue owner login\nemail: {email}\ntemporary password: {password}\n"
+                        fh.write(f"{args.restaurant} / Smart Queue owner login\nemail: {email}\ntemporary password: {password}\n"
                                  "Change it after first login, then delete this file.\n")
                 else:
                     password = getpass.getpass(f"Password for new Supabase user {email}: ")

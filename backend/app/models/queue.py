@@ -16,13 +16,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, CreatedAt, Timestamps, UUIDPrimaryKey, pg_enum
+from app.models.base import Base, CreatedAt, Timestamps, UUIDPrimaryKey, pg_enum, same_restaurant_fk, tenant_key
 from app.models.enums import QueueStatus, RegistrationSource
 
 
 class Customer(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "customers"
-    __table_args__ = (UniqueConstraint("restaurant_id", "phone_e164"),)
+    __table_args__ = (UniqueConstraint("restaurant_id", "phone_e164"), tenant_key("customers"))
 
     restaurant_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False, index=True
@@ -56,6 +56,8 @@ class QueueEntry(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "queue_entries"
     __table_args__ = (
         UniqueConstraint("restaurant_id", "business_date", "sequence_number"),
+        tenant_key("queue_entries"),
+        same_restaurant_fk("queue_entries", "customer_id", "customers"),
         CheckConstraint("party_size BETWEEN 1 AND 50", name="party_size_range"),
         # A customer can have at most one active (WAITING/ASSIGNED) entry per restaurant.
         Index(
@@ -93,4 +95,4 @@ class QueueEntry(UUIDPrimaryKey, CreatedAt, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_profiles.id", ondelete="SET NULL"))
     cancelled_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("staff_profiles.id", ondelete="SET NULL"))
 
-    customer: Mapped[Customer] = relationship(lazy="joined")
+    customer: Mapped[Customer] = relationship(foreign_keys=[customer_id], lazy="joined")

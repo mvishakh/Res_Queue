@@ -6,7 +6,7 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success'
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-brand-700 text-white hover:bg-brand-800 disabled:bg-brand-300',
+  primary: 'bg-brand-700 text-on-brand hover:bg-brand-800 disabled:bg-brand-300',
   secondary: 'bg-white text-ink border border-line hover:bg-brand-50 disabled:text-ink-muted',
   danger: 'bg-white text-red-700 border border-red-200 hover:bg-red-50',
   ghost: 'text-ink-muted hover:bg-brand-50 hover:text-ink',

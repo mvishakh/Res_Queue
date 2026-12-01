@@ -9,9 +9,11 @@ import { formatDateTime } from '../../lib/format'
 import { useActivity, useRestaurant, useStaff, useTables, useWhatsAppConfig } from '../../lib/queries'
 import { ROLE_LABELS } from '../../lib/roles'
 import type { DiningTable, Restaurant, StaffRole, WhatsAppConfig } from '../../lib/types'
+import { BrandingSettings } from './BrandingSettings'
 
 const TABS = [
   { key: 'restaurant', label: 'Restaurant' },
+  { key: 'branding', label: 'Branding' },
   { key: 'tables', label: 'Tables' },
   { key: 'staff', label: 'Staff & roles' },
   { key: 'whatsapp', label: 'WhatsApp' },
@@ -39,6 +41,7 @@ export function SettingsPage() {
         ))}
       </div>
       {tab === 'restaurant' && <RestaurantSettings />}
+      {tab === 'branding' && <BrandingSettings />}
       {tab === 'tables' && <TableSettings />}
       {tab === 'staff' && <StaffSettings />}
       {tab === 'whatsapp' && <WhatsAppSettings />}
@@ -59,7 +62,7 @@ function RestaurantForm({ initial }: { initial: Restaurant }) {
   const toast = useToast()
   const save = useMutation({
     mutationFn: (f: Restaurant) => {
-      const { id: _id, ...body } = f
+      const { id: _id, is_active: _active, ...body } = f
       return api<Restaurant>('/settings/restaurant', { method: 'PATCH', body })
     },
     onSuccess: () => { setError(null); toast('Restaurant settings saved'); qc.invalidateQueries() },
@@ -76,7 +79,6 @@ function RestaurantForm({ initial }: { initial: Restaurant }) {
         <Field label="Address"><Textarea rows={2} value={form.address ?? ''} onChange={(e) => set('address', e.target.value || null)} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Contact phone"><Input value={form.contact_phone ?? ''} onChange={(e) => set('contact_phone', e.target.value || null)} /></Field>
-          <Field label="Logo image URL"><Input type="url" value={form.logo_url ?? ''} onChange={(e) => set('logo_url', e.target.value || null)} /></Field>
           <Field label="Time zone" hint="IANA name, e.g. Asia/Kolkata"><Input required value={form.timezone} onChange={(e) => set('timezone', e.target.value)} /></Field>
           <Field label="Default phone country" hint="2-letter code used for local numbers"><Input required maxLength={2} value={form.default_phone_region} onChange={(e) => set('default_phone_region', e.target.value.toUpperCase())} /></Field>
           <Field label="Currency" hint="3-letter code, e.g. INR"><Input required maxLength={3} value={form.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} /></Field>

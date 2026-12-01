@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -21,7 +21,9 @@ class Restaurant(UUIDPrimaryKey, Timestamps, Base):
     # ISO 3166 region used when staff type a phone number without a country code
     default_phone_region: Mapped[str] = mapped_column(String(2), nullable=False, default="IN", server_default="IN")
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default="INR")
-    logo_url: Mapped[str | None] = mapped_column(Text)
+    # Inactive restaurants keep their data and staff access, but their public pages
+    # (QR registration, digital menu) are switched off. Set by the platform operator.
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     menu_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     menu_intro: Mapped[str | None] = mapped_column(Text)
     # Public self-registration link: {PUBLIC_APP_URL}/join/<join_code>. Starts as the slug and
@@ -37,6 +39,37 @@ class Restaurant(UUIDPrimaryKey, Timestamps, Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     public_join_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+
+
+HEX_COLOR = "'^#[0-9a-fA-F]{6}$'"
+BRANDING_COLORS = ("primary_color", "secondary_color", "accent_color", "background_color", "text_color")
+
+
+class RestaurantBranding(Base):
+    """Per-restaurant look and feel. NULL means "use the platform default" (see branding_service)."""
+
+    __tablename__ = "restaurant_branding"
+    __table_args__ = tuple(
+        CheckConstraint(f"{c} IS NULL OR {c} ~ {HEX_COLOR}", name=f"{c}_hex") for c in BRANDING_COLORS
+    )
+
+    restaurant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("restaurants.id", ondelete="CASCADE"), primary_key=True
+    )
+    primary_color: Mapped[str | None] = mapped_column(String(7))
+    secondary_color: Mapped[str | None] = mapped_column(String(7))
+    accent_color: Mapped[str | None] = mapped_column(String(7))
+    background_color: Mapped[str | None] = mapped_column(String(7))
+    text_color: Mapped[str | None] = mapped_column(String(7))
+    font_family: Mapped[str | None] = mapped_column(String(40))
+    welcome_message: Mapped[str | None] = mapped_column(String(280))
+    logo_url: Mapped[str | None] = mapped_column(Text)
+    logo_path: Mapped[str | None] = mapped_column(Text)  # object path in the storage bucket
+    favicon_url: Mapped[str | None] = mapped_column(Text)
+    favicon_path: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
 
 class StaffProfile(CreatedAt, Base):

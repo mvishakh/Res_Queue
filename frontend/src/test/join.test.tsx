@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../lib/api'
 import { JoinPage } from '../pages/JoinPage'
+import { DEFAULT_THEME } from './fixtures'
 
 const apiMock = vi.fn()
 vi.mock('../lib/api', async (importOriginal) => ({
@@ -12,7 +13,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
   api: (path: string, opts?: unknown) => apiMock(path, opts),
 }))
 
-const INFO = { restaurant_name: 'ResQ', logo_url: null, accepting: true, max_party_size: 20 }
+const INFO = { restaurant_name: 'ResQ', theme: DEFAULT_THEME, accepting: true, max_party_size: 20 }
 
 function renderJoin(code = 'resq') {
   const router = createMemoryRouter([{ path: '/join/:code', element: <JoinPage /> }], { initialEntries: [`/join/${code}`] })

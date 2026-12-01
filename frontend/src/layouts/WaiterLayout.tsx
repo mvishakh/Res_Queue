@@ -1,13 +1,18 @@
 import { Bell, CircleCheckBig, LayoutGrid, UserRound } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { RestaurantMark } from '../components/RestaurantMark'
 import { cx } from '../components/ui'
+import { useBranding } from '../lib/queries'
 import { useRealtimeSync } from '../lib/realtime'
+import { useRestaurantTheme } from '../lib/theme'
 
 /** Dashboard 2 — Waiter Dashboard. Deliberately minimal: tables first. */
 export function WaiterLayout() {
   const { membership } = useAuth()
   useRealtimeSync(membership?.restaurant_id, membership?.role)
+  const { data: branding } = useBranding()
+  useRestaurantTheme(branding?.theme, membership ? `${membership.restaurant_name} · Waiter` : undefined)
 
   const nav = [
     { to: '/waiter', label: 'Tables', long: 'Table Overview', icon: LayoutGrid, end: true },
@@ -23,7 +28,7 @@ export function WaiterLayout() {
       <header className="sticky top-0 z-30 border-b border-line bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
           <div className="flex items-center gap-2">
-            <div className="grid size-8 place-items-center rounded-lg bg-brand-700 text-xs font-bold text-white">SQ</div>
+            <RestaurantMark name={membership?.restaurant_name ?? ''} logoUrl={branding?.theme.logo_url} className="size-8 text-xs" />
             <div>
               <p className="text-sm font-semibold leading-tight">Waiter Dashboard</p>
               <p className="text-xs text-ink-muted">{membership?.restaurant_name}</p>

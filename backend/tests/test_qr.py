@@ -117,7 +117,11 @@ def test_restaurants_only_ever_see_their_own_qr(client, db, restaurant, manager)
 def test_landing_page_info(client, restaurant):
     r = client.get(f"/api/public/join/{restaurant.join_code}")
     assert r.status_code == 200
-    assert r.json() == {"restaurant_name": restaurant.name, "logo_url": None, "accepting": True, "max_party_size": 20}
+    body = r.json()
+    assert {k: body[k] for k in ("restaurant_name", "accepting", "max_party_size")} == {
+        "restaurant_name": restaurant.name, "accepting": True, "max_party_size": 20,
+    }
+    assert body["theme"]["primary_color"] == "#6d28d9" and body["theme"]["logo_url"] is None  # platform defaults
     assert client.get("/api/public/join/no-such-code").status_code == 404
 
 

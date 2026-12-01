@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError, NotFoundError, ValidationFailed
+from app.core.errors import ConflictError, NotFoundError, RestaurantUnavailable, ValidationFailed
 from app.core.security import StaffContext
 from app.models import MenuCategory, MenuItem, Restaurant
 from app.schemas.menu import (
@@ -19,7 +19,7 @@ from app.schemas.menu import (
     PublicItem,
     PublicMenuOut,
 )
-from app.services import supabase_admin, whatsapp_service
+from app.services import branding_service, supabase_admin, whatsapp_service
 from app.services.common import log_activity
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
@@ -61,6 +61,8 @@ def get_public_menu(db: Session, slug: str) -> PublicMenuOut:
     restaurant = db.scalar(select(Restaurant).where(Restaurant.slug == slug))
     if restaurant is None or not restaurant.menu_published:
         raise NotFoundError("Menu not found")
+    if not restaurant.is_active:
+        raise RestaurantUnavailable(f"{restaurant.name}'s menu isn't available right now.")
     items = [i for i in _items(db, restaurant.id) if i.is_available]
     categories = []
     for c in _categories(db, restaurant.id):
@@ -77,7 +79,7 @@ def get_public_menu(db: Session, slug: str) -> PublicMenuOut:
             categories.append(PublicCategory(name=c.name, description=c.description, items=cat_items))
     return PublicMenuOut(
         restaurant_name=restaurant.name,
-        logo_url=restaurant.logo_url,
+        theme=branding_service.theme_for(db, restaurant.id),
         address=restaurant.address,
         currency=restaurant.currency,
         intro=restaurant.menu_intro,

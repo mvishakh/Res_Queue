@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { MapPin } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router'
 import { FullPageMessage, Spinner, cx } from '../components/ui'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { formatPrice } from '../lib/format'
+import { useRestaurantTheme } from '../lib/theme'
 import type { PublicMenu } from '../lib/types'
 import { DietDot } from './manager/MenuPage'
 
@@ -17,22 +18,22 @@ export function PublicMenuPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ['public-menu', slug],
     queryFn: () => api<PublicMenu>(`/public/menu/${encodeURIComponent(slug)}`, { auth: false }),
-    retry: 1,
+    retry: (count, e) => !(e instanceof ApiError && e.status > 0 && e.status < 500) && count < 1,
   })
   const [active, setActive] = useState(0)
 
-  useEffect(() => {
-    if (data) document.title = `${data.restaurant_name} — Menu`
-  }, [data])
+  useRestaurantTheme(data?.theme, data ? `${data.restaurant_name} — Menu` : undefined)
 
   if (isLoading) return <FullPageMessage><Spinner label="Loading menu…" /></FullPageMessage>
+  if (error instanceof ApiError && error.code === 'restaurant_inactive')
+    return <FullPageMessage title="Menu not available">{error.message}</FullPageMessage>
   if (error || !data) return <FullPageMessage title="Menu not available">Please ask the restaurant staff for a menu.</FullPageMessage>
 
   return (
     <div className="mx-auto min-h-full max-w-xl bg-white pb-12">
       <header className="px-5 pt-8 pb-4 text-center">
-        {data.logo_url && <img src={data.logo_url} alt="" className="mx-auto mb-3 size-16 rounded-full object-cover" />}
-        <h1 className="text-2xl font-bold tracking-tight">{data.restaurant_name}</h1>
+        {data.theme.logo_url && <img src={data.theme.logo_url} alt="" className="mx-auto mb-3 size-16 rounded-full object-cover" />}
+        <h1 className="text-2xl font-bold tracking-tight text-secondary">{data.restaurant_name}</h1>
         {data.address && <p className="mt-1 flex items-center justify-center gap-1 text-sm text-ink-muted"><MapPin className="size-3.5" aria-hidden />{data.address}</p>}
         {data.intro && <p className="mt-3 text-sm text-ink-muted">{data.intro}</p>}
       </header>
@@ -44,7 +45,7 @@ export function PublicMenuPage() {
               key={c.name}
               href={`#cat-${i}`}
               onClick={() => setActive(i)}
-              className={cx('shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium', active === i ? 'bg-brand-700 text-white' : 'bg-brand-50 text-brand-800')}
+              className={cx('shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium', active === i ? 'bg-brand-700 text-on-brand' : 'bg-brand-50 text-brand-800')}
             >
               {c.name}
             </a>

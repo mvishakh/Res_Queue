@@ -31,7 +31,7 @@ export function LoginPage() {
     <div className="flex min-h-full items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-brand-700 font-bold text-white">SQ</div>
+          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-xl bg-brand-700 font-bold text-on-brand">SQ</div>
           <h1 className="text-2xl font-semibold tracking-tight">Smart Queue</h1>
           <p className="mt-1 text-sm text-ink-muted">Staff sign in</p>
         </div>

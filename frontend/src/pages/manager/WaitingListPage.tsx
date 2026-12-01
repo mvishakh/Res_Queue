@@ -46,7 +46,7 @@ export function WaitingListPage() {
       <PageHeader
         title="Waiting List"
         description="First come, first served. Customers who don't fit a free table keep their place until a suitable table opens."
-        actions={<Link to="/manager/register" className="inline-flex h-10 items-center rounded-lg bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800">Add customer</Link>}
+        actions={<Link to="/manager/register" className="inline-flex h-10 items-center rounded-lg bg-brand-700 px-4 text-sm font-medium text-on-brand hover:bg-brand-800">Add customer</Link>}
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="flex rounded-lg border border-line bg-white p-0.5" role="tablist">
@@ -56,7 +56,7 @@ export function WaitingListPage() {
               role="tab"
               aria-selected={f.key === filter.key}
               onClick={() => setFilter(f)}
-              className={cx('rounded-md px-3 py-1.5 text-sm font-medium', f.key === filter.key ? 'bg-brand-700 text-white' : 'text-ink-muted hover:text-ink')}
+              className={cx('rounded-md px-3 py-1.5 text-sm font-medium', f.key === filter.key ? 'bg-brand-700 text-on-brand' : 'text-ink-muted hover:text-ink')}
             >
               {f.label}
             </button>

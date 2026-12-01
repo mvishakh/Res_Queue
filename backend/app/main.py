@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.api.routes import admin, allocations, auth, menu, qr, queue, tables
+from app.api.routes import admin, allocations, auth, branding, menu, qr, queue, tables
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError
@@ -67,7 +67,7 @@ async def integrity_handler(_: Request, exc: IntegrityError):
 
 
 api = APIRouter(prefix="/api")
-for r in (auth.router, queue.router, tables.router, allocations.router, menu.router, menu.public_router, qr.router, qr.public_router, admin.router, whatsapp_webhook.router):
+for r in (auth.router, queue.router, tables.router, allocations.router, menu.router, menu.public_router, branding.router, qr.router, qr.public_router, admin.router, whatsapp_webhook.router):
     api.include_router(r)
 
 

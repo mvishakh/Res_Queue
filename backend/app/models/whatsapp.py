@@ -5,7 +5,7 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Te
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, CreatedAt, UUIDPrimaryKey, pg_enum
+from app.models.base import Base, CreatedAt, UUIDPrimaryKey, pg_enum, same_restaurant_fk
 from app.models.enums import MessageStatus, MessageType
 from app.models.queue import Customer
 
@@ -40,6 +40,9 @@ class WhatsAppMessage(UUIDPrimaryKey, CreatedAt, Base):
 
     __tablename__ = "whatsapp_messages"
     __table_args__ = (
+        same_restaurant_fk("whatsapp_messages", "customer_id", "customers"),
+        same_restaurant_fk("whatsapp_messages", "queue_entry_id", "queue_entries"),
+        same_restaurant_fk("whatsapp_messages", "allocation_id", "table_allocations"),
         Index("ix_whatsapp_messages_outbox", "status", "next_attempt_at"),
         Index("ix_whatsapp_messages_restaurant_time", "restaurant_id", "created_at"),
         Index(
@@ -81,4 +84,4 @@ class WhatsAppMessage(UUIDPrimaryKey, CreatedAt, Base):
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
-    customer: Mapped[Customer] = relationship(lazy="joined")
+    customer: Mapped[Customer] = relationship(foreign_keys=[customer_id], lazy="joined")

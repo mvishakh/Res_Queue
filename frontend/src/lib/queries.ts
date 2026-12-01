@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import type {
-  ActivityEntry, Allocation, Analytics, CustomerSummary, DiningTable, Menu, MessageRecord, MessageStatus,
+  ActivityEntry, Allocation, Analytics, BrandingSettings, CustomerSummary, DiningTable, Menu, MessageRecord, MessageStatus,
   Overview, QueueList, QueueStatus, Restaurant, StaffMember, WhatsAppConfig,
 } from './types'
 
@@ -64,3 +64,7 @@ export const useWhatsAppConfig = () => useQuery({ queryKey: ['whatsapp-config'],
 export const useStaff = () => useQuery({ queryKey: ['staff'], queryFn: () => api<StaffMember[]>('/staff') })
 
 export const useActivity = () => useQuery({ queryKey: ['activity'], queryFn: () => api<ActivityEntry[]>('/activity?limit=50') })
+
+/** The signed-in staff member's restaurant branding (cleared on restaurant switch / sign-out). */
+export const useBranding = () =>
+  useQuery({ queryKey: ['branding'], queryFn: () => api<BrandingSettings>('/branding'), staleTime: 5 * 60_000 })

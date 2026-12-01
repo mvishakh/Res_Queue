@@ -6,7 +6,8 @@ PostgreSQL on Supabase, defined by SQLAlchemy 2.0 models ([`backend/app/models`]
 
 | Table | Purpose | Notable constraints |
 |---|---|---|
-| `restaurants` | Tenant. Name, `slug` (menu URL), timezone, default phone region, currency, menu settings, `join_code` (QR registration link, stable even if the slug changes), `public_join_enabled` | `slug` unique; `join_code` unique |
+| `restaurants` | Tenant. Name, `slug` (menu URL), timezone, default phone region, currency, menu settings, `join_code` (QR registration link, stable even if the slug changes), `public_join_enabled`, `is_active` (inactive = public pages closed) | `slug` unique; `join_code` unique |
+| `restaurant_branding` | 1:1 with restaurants: primary/secondary/accent/background/text colours, font, welcome message, logo and favicon (URL + storage path). NULL = platform default | PK `restaurant_id`; hex-colour checks; no browser access |
 | `staff_profiles` | One per Supabase Auth user (`id` = `auth.users.id`) | `email` unique |
 | `restaurant_staff` | Membership + role (`OWNER`, `QUEUE_MANAGER`, `WAITER`), active flag | unique (restaurant, staff) |
 | `customers` | Name, phone in E.164, WhatsApp consent + timestamp of the decision | unique (restaurant, phone) |
@@ -19,6 +20,8 @@ PostgreSQL on Supabase, defined by SQLAlchemy 2.0 models ([`backend/app/models`]
 | `whatsapp_configurations` | Per restaurant: enabled flag, phone number id override, template names, language | PK restaurant_id |
 | `whatsapp_messages` | Outbox + delivery record: type, payload, status, `wa_message_id`, attempts, next attempt, error, sent/delivered/read/failed times | wamid unique; one MENU per entry; one TABLE_READY per allocation |
 | `activity_logs` | Action, entity, actor (NULL = system), JSON details, time | index (restaurant, time) |
+
+**Same-restaurant foreign keys:** `customers`, `queue_entries`, `menu_categories`, `dining_tables` and `table_allocations` carry a unique `(restaurant_id, id)` key, and every reference to them is a foreign key on `(restaurant_id, <ref>_id)`. The database therefore rejects any row that links two restaurants. See [Multi-tenant architecture](MULTI_TENANT_ARCHITECTURE.md).
 
 `archived_at` on tables is configuration ("removed from the floor plan"), not a table status. It keeps allocation history intact.
 
@@ -58,6 +61,7 @@ restaurants 1─1 whatsapp_configurations ; restaurants 1─* activity_logs
 | `0004` | RLS on `alembic_version` and revoke of browser-role access to it (Supabase grants new `public` tables to `anon`/`authenticated` by default) |
 | `0005` | `restaurants.join_code` (backfilled from slug), `join_code_updated_at`, `public_join_enabled`; `queue_entries.registration_source` |
 | `0006` | `table_allocations.occupancy_duration_seconds` (backfilled for finished sessions) + consistency check |
+| `0007` | Same-restaurant foreign keys; `restaurant_branding` (logo moved from `restaurants.logo_url`); `restaurants.is_active`; pinned `search_path` on the allocation trigger function |
 
 ```bash
 alembic upgrade head      # apply

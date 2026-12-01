@@ -13,6 +13,7 @@ Base URL: `{API}/api`. The interactive OpenAPI docs are served at `/api/docs`.
 | 404 | not found in *your* restaurant |
 | 409 | conflicts with current state |
 | 422 | validation |
+| 403 `restaurant_inactive` | public page of a deactivated restaurant |
 | 503 | external service (Supabase admin) not configured |
 
 Roles: **O** Owner, **M** Queue Manager, **W** Waiter.
@@ -77,8 +78,18 @@ Sign-in itself happens in the browser with Supabase Auth (`signInWithPassword`).
 | GET | `/qr/code.png?download=&scale=` | O M | QR image (PNG, scale 4–40, default 16) |
 | PATCH | `/qr` | O | `{public_join_enabled}` — switch self-registration on/off |
 | POST | `/qr/regenerate` | O | Issue a new `join_code`; the old link and printed codes stop working (logged) |
-| GET | `/public/join/{join_code}` | public | `{restaurant_name, logo_url, accepting, max_party_size}`; 404 for unknown/replaced codes |
+| GET | `/public/join/{join_code}` | public | `{restaurant_name, theme, accepting, max_party_size}`; 404 for unknown/replaced codes; 403 `restaurant_inactive` |
 | POST | `/public/join/{join_code}` | public | `{name, phone, party_size (1–20), whatsapp_consent}` → 201 `{queue_number, party_size, status, table_number, whatsapp_updates, restaurant_name}`. Same registration path as staff (FCFS, menu message, immediate allocation). 409 `already_in_queue` (no personal data returned), 403 `self_registration_closed`, 429 after 5 attempts per device per 10 min |
+
+## Branding
+| Method | Path | Roles | Description |
+|---|---|---|---|
+| GET | `/branding` | O M W | `{theme, saved, defaults, font_choices}`: `theme` is the resolved look (saved values + platform defaults, plus computed `on_primary_color`); `saved` has the owner's raw values (null = default) |
+| PUT | `/branding` | O | `{primary_color, secondary_color, accent_color, background_color, text_color, font_family, welcome_message}`; colours `#rrggbb` or null; font from `font_choices`; 422 if text/background contrast < 4.5:1 |
+| POST | `/branding/logo` · `/branding/favicon` | O | multipart `file`. Logo: PNG/JPEG/WebP ≤ 2 MB; favicon: also ICO, ≤ 512 KB. Real file type is checked; replaces the previous file |
+| DELETE | `/branding/logo` · `/branding/favicon` | O | Remove it |
+
+Public pages receive the same `theme` object inside `GET /public/join/{join_code}` and `GET /public/menu/{slug}`.
 
 ## Settings (Owner)
 | Method | Path | Description |

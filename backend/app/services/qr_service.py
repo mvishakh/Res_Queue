@@ -18,12 +18,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errors import AppError, ConflictError, NotFoundError
+from app.core.errors import AppError, ConflictError, NotFoundError, RestaurantUnavailable
 from app.core.security import StaffContext
 from app.models import Restaurant
 from app.models.enums import QueueStatus, RegistrationSource
+from app.schemas.branding import Theme
 from app.schemas.queue import QueueRegistrationIn
-from app.services import queue_service
+from app.services import branding_service, queue_service
 from app.services.common import db_now, lock_restaurant, log_activity
 
 # Self-registered parties above this size are asked to see staff (guards against pranks).
@@ -44,7 +45,7 @@ class QrSettingsIn(BaseModel):
 
 class PublicJoinInfo(BaseModel):
     restaurant_name: str
-    logo_url: str | None
+    theme: Theme
     accepting: bool
     max_party_size: int
 
@@ -178,13 +179,15 @@ def _restaurant_for_code(db: Session, join_code: str) -> Restaurant:
     restaurant = db.scalar(select(Restaurant).where(Restaurant.join_code == join_code.lower()))
     if restaurant is None:
         raise NotFoundError("This QR code is no longer valid. Please ask the restaurant staff.")
+    if not restaurant.is_active:
+        raise RestaurantUnavailable(f"{restaurant.name} isn't using online registration right now. Please see the host.")
     return restaurant
 
 
 def public_info(db: Session, join_code: str) -> PublicJoinInfo:
     r = _restaurant_for_code(db, join_code)
     return PublicJoinInfo(
-        restaurant_name=r.name, logo_url=r.logo_url, accepting=r.public_join_enabled,
+        restaurant_name=r.name, theme=branding_service.theme_for(db, r.id), accepting=r.public_join_enabled,
         max_party_size=MAX_SELF_REGISTRATION_PARTY,
     )
 

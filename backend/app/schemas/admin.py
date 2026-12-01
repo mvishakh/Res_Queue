@@ -33,7 +33,7 @@ class RestaurantOut(BaseModel):
     timezone: str
     default_phone_region: str
     currency: str
-    logo_url: str | None
+    is_active: bool  # set by the platform operator, read-only here
     menu_published: bool
     menu_intro: str | None
 
@@ -46,7 +46,6 @@ class RestaurantUpdate(BaseModel):
     timezone: str | None = Field(default=None, max_length=64)
     default_phone_region: str | None = Field(default=None, min_length=2, max_length=2)
     currency: str | None = Field(default=None, min_length=3, max_length=3)
-    logo_url: str | None = Field(default=None, max_length=1000)
     menu_published: bool | None = None
     menu_intro: str | None = Field(default=None, max_length=1000)
 

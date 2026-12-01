@@ -17,7 +17,7 @@ export function AnalyticsPage() {
         actions={
           <div className="flex rounded-lg border border-line bg-white p-0.5">
             {RANGES.map((d) => (
-              <button key={d} onClick={() => setDays(d)} className={cx('rounded-md px-3 py-1.5 text-sm font-medium', d === days ? 'bg-brand-700 text-white' : 'text-ink-muted hover:text-ink')}>
+              <button key={d} onClick={() => setDays(d)} className={cx('rounded-md px-3 py-1.5 text-sm font-medium', d === days ? 'bg-brand-700 text-on-brand' : 'text-ink-muted hover:text-ink')}>
                 {d} days
               </button>
             ))}

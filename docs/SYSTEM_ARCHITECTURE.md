@@ -67,6 +67,10 @@ Celery then sends the WhatsApp message, and Realtime refreshes both dashboards.
 - **Database constraints back up the service code**; violations surface as HTTP 409, never as a corrupt state.
 - **Honest failure:** with no WhatsApp credentials, messages end `FAILED` with a clear reason. Nothing is reported as sent unless Meta accepted it.
 
+## Multi-tenancy
+
+One frontend, one backend, one database, one deployment for every restaurant. Restaurants are identified by URL (`/join/<code>`, `/menu/<slug>`) for guests and by verified membership for staff. Branding and settings come from the database. Isolation is enforced in the API, by same-restaurant foreign keys and by RLS. Details: [Multi-tenant architecture](MULTI_TENANT_ARCHITECTURE.md).
+
 ## Security
 
 - The browser holds only the Supabase anon key and the user's JWT. The service-role key, DB password, WhatsApp token and app secret exist only on Render.

@@ -7,6 +7,7 @@ import { ToastProvider } from '../components/Toast'
 import { canUseDashboard, dashboardFor, homePathFor } from '../lib/roles'
 import type { Membership, StaffRole } from '../lib/types'
 import { routes } from '../routes'
+import { DEFAULT_THEME } from './fixtures'
 
 // Pages fetch from FastAPI; for routing tests the requests simply stay pending,
 // except the public menu which returns a small menu.
@@ -20,7 +21,7 @@ beforeEach(() => {
   apiMock.mockReset()
   apiMock.mockImplementation((path: string) =>
     path.startsWith('/public/menu/')
-      ? Promise.resolve({ restaurant_name: 'Spice Garden', logo_url: null, address: null, currency: 'INR', intro: null, categories: [] })
+      ? Promise.resolve({ restaurant_name: 'Spice Garden', theme: DEFAULT_THEME, address: null, currency: 'INR', intro: null, categories: [] })
       : new Promise(() => {}),
   )
 })
@@ -144,7 +145,7 @@ describe('QR code page', () => {
   })
 
   it('opens the public join page without signing in', async () => {
-    apiMock.mockImplementation(() => Promise.resolve({ restaurant_name: 'Spice Garden', logo_url: null, accepting: true, max_party_size: 20 }))
+    apiMock.mockImplementation(() => Promise.resolve({ restaurant_name: 'Spice Garden', theme: DEFAULT_THEME, accepting: true, max_party_size: 20 }))
     const router = renderAt('/join/spice-garden', null)
     expect(await screen.findByRole('heading', { name: 'Spice Garden' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/join/spice-garden')

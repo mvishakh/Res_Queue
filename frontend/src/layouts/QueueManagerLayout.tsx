@@ -5,8 +5,11 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
+import { RestaurantMark } from '../components/RestaurantMark'
 import { cx, Modal } from '../components/ui'
+import { useBranding } from '../lib/queries'
 import { useRealtimeSync } from '../lib/realtime'
+import { useRestaurantTheme } from '../lib/theme'
 import { isOwner, ROLE_LABELS } from '../lib/roles'
 
 /** Dashboard 1 — Queue Manager Dashboard (receptionists, queue managers, owners/administrators). */
@@ -15,6 +18,8 @@ export function QueueManagerLayout() {
   const [open, setOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   useRealtimeSync(membership?.restaurant_id, membership?.role)
+  const { data: branding } = useBranding()
+  useRestaurantTheme(branding?.theme, membership ? `${membership.restaurant_name} · Smart Queue` : undefined)
 
   const nav = [
     { to: '/manager', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -32,10 +37,10 @@ export function QueueManagerLayout() {
   const sidebar = (
     <nav className="flex h-full flex-col">
       <div className="flex items-center gap-2 px-5 py-5">
-        <div className="grid size-9 place-items-center rounded-lg bg-brand-700 text-sm font-bold text-white">SQ</div>
+        <RestaurantMark name={membership?.restaurant_name ?? ''} logoUrl={branding?.theme.logo_url} className="size-9 text-sm" />
         <div className="min-w-0">
-          <p className="font-semibold leading-tight">Smart Queue</p>
-          <p className="truncate text-xs text-ink-muted">{membership?.restaurant_name}</p>
+          <p className="truncate font-semibold leading-tight">{membership?.restaurant_name}</p>
+          <p className="text-xs text-ink-muted">Smart Queue</p>
         </div>
       </div>
       <ul className="flex-1 space-y-0.5 px-3">
