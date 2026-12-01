@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RotateCcw, Users } from 'lucide-react'
 import { api, errorMessage } from '../lib/api'
 import { formatTime } from '../lib/format'
+import { anchorTimer } from '../lib/queries'
 import type { DiningTable, MarkAvailableResult } from '../lib/types'
 import { OccupancyTimer } from './OccupancyTimer'
 import { useToast } from './Toast'
@@ -14,10 +15,17 @@ export function useMarkAvailable() {
     // Sends the allocation the waiter is looking at, so a double-tap can't free the next party.
     mutationFn: (t: DiningTable) =>
       api<MarkAvailableResult>(`/tables/${t.id}/available`, { method: 'PATCH', body: { allocation_id: t.current?.allocation_id ?? null } }),
-    onSuccess: (r) => {
+    onSuccess: async (r) => {
+      // Show the result on the card immediately (the response already contains the updated
+      // table), so the card never shows the old party with an active button in between.
+      const updated = anchorTimer(r.table)
+      qc.setQueryData<DiningTable[]>(['tables'], (tables) => tables?.map((t) => (t.id === updated.id ? { ...t, ...updated } : t)))
       toast(r.new_allocation ? `${r.table.table_number} → ${r.new_allocation.queue_number} (${r.new_allocation.party_size} guests). Customer notified on WhatsApp.` : r.message, r.new_allocation ? 'success' : 'info')
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      qc.invalidateQueries({ queryKey: ['allocations'] })
+      // Keep the button busy until the list is fresh from the server.
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['tables'] }),
+        qc.invalidateQueries({ queryKey: ['allocations'] }),
+      ])
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   })
