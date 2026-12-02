@@ -19,7 +19,8 @@ from app.schemas.admin import (
     WhatsAppConfigIn,
     WhatsAppConfigOut,
 )
-from app.services import customer_service, report_service, settings_service, whatsapp_service
+from app.services import customer_service, report_service, settings_service, whatsapp_service, whatsapp_signup
+from app.services.whatsapp_signup import ConnectIn
 from app.services.customer_service import CustomerDetailOut, CustomerSummaryOut
 from app.services.report_service import AnalyticsOut, OverviewOut
 
@@ -85,6 +86,19 @@ def get_whatsapp(ctx: StaffContext = Depends(OWNER_ONLY), db: Session = Depends(
 @router.put("/settings/whatsapp", response_model=WhatsAppConfigOut)
 def put_whatsapp(data: WhatsAppConfigIn, ctx: StaffContext = Depends(OWNER_ONLY), db: Session = Depends(get_db)):
     return settings_service.update_whatsapp_config(db, ctx, data)
+
+
+@router.post("/settings/whatsapp/connect", response_model=WhatsAppConfigOut)
+def connect_whatsapp(data: ConnectIn, ctx: StaffContext = Depends(OWNER_ONLY), db: Session = Depends(get_db)):
+    """Finish Meta Embedded Signup: exchange the code server-side and store the token encrypted."""
+    whatsapp_signup.connect(db, ctx, data)
+    return settings_service.get_whatsapp_config(db, ctx)
+
+
+@router.post("/settings/whatsapp/disconnect", response_model=WhatsAppConfigOut)
+def disconnect_whatsapp(ctx: StaffContext = Depends(OWNER_ONLY), db: Session = Depends(get_db)):
+    whatsapp_signup.disconnect(db, ctx)
+    return settings_service.get_whatsapp_config(db, ctx)
 
 
 @router.get("/staff", response_model=list[StaffOut])

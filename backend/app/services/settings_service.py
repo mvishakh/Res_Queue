@@ -18,8 +18,10 @@ from app.schemas.admin import (
     StaffUpdateIn,
     WhatsAppConfigIn,
     WhatsAppConfigOut,
+    WhatsAppConnectionOut,
+    WhatsAppSignupOut,
 )
-from app.services import supabase_admin
+from app.services import supabase_admin, whatsapp_credentials, whatsapp_signup
 from app.services.common import lock_restaurant, log_activity
 
 
@@ -49,16 +51,21 @@ def update_restaurant(db: Session, ctx: StaffContext, data: RestaurantUpdate) ->
     return r
 
 
-def _whatsapp_out(config: WhatsAppConfiguration) -> WhatsAppConfigOut:
+def _whatsapp_out(db: Session, config: WhatsAppConfiguration) -> WhatsAppConfigOut:
     s = get_settings()
+    source = whatsapp_credentials.sending_source(db, config.restaurant_id)
     return WhatsAppConfigOut(
         is_enabled=config.is_enabled,
         phone_number_id=config.phone_number_id,
         menu_template_name=config.menu_template_name,
         table_ready_template_name=config.table_ready_template_name,
         template_language=config.template_language,
-        server_credentials_configured=bool(s.whatsapp_access_token and (config.phone_number_id or s.whatsapp_phone_number_id)),
+        server_credentials_configured=source is not None,
         webhook_configured=bool(s.whatsapp_app_secret and s.whatsapp_webhook_verify_token),
+        connection=WhatsAppConnectionOut(**whatsapp_signup.integration_out(
+            whatsapp_signup.restaurant_integration(db, config.restaurant_id))),
+        sending_via=source,
+        signup=WhatsAppSignupOut(**whatsapp_signup.signup_config().model_dump()),
     )
 
 
@@ -70,7 +77,7 @@ def get_whatsapp_config(db: Session, ctx: StaffContext) -> WhatsAppConfigOut:
         table_ready_template_name="smartqueue_table_ready",
         template_language="en",
     )
-    return _whatsapp_out(config)
+    return _whatsapp_out(db, config)
 
 
 def update_whatsapp_config(db: Session, ctx: StaffContext, data: WhatsAppConfigIn) -> WhatsAppConfigOut:
@@ -83,7 +90,7 @@ def update_whatsapp_config(db: Session, ctx: StaffContext, data: WhatsAppConfigI
     log_activity(db, restaurant_id=ctx.restaurant_id, action="WHATSAPP_CONFIG_UPDATED", entity_type="restaurant",
                  entity_id=ctx.restaurant_id, actor_id=ctx.staff_id, details=data.model_dump(mode="json"))
     db.commit()
-    return _whatsapp_out(config)
+    return _whatsapp_out(db, config)
 
 
 def _staff_out(m: RestaurantStaff) -> StaffOut:

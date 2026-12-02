@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.services import whatsapp_service
+from app.services import whatsapp_service, whatsapp_signup
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
@@ -54,11 +54,18 @@ async def receive_webhook(request: Request, db: Session = Depends(get_db)):
     updated = 0
     if payload.get("object") == "whatsapp_business_account":
         for entry in payload.get("entry", []):
+            waba_id = str(entry.get("id") or "")
             for change in entry.get("changes", []):
-                value = change.get("value", {})
-                for status_update in value.get("statuses", []):
-                    if whatsapp_service.apply_status_update(db, status_update):
-                        updated += 1
-                # Inbound customer messages are not part of the workflow; they are ignored.
+                value = change.get("value") or {}
+                field = change.get("field")
+                if field == "messages":
+                    # Routed by the sending number: one shared endpoint for every restaurant.
+                    phone_number_id = str((value.get("metadata") or {}).get("phone_number_id") or "") or None
+                    for status_update in value.get("statuses", []):
+                        if whatsapp_service.apply_status_update(db, status_update, phone_number_id=phone_number_id):
+                            updated += 1
+                    # Inbound customer messages are not part of the workflow; they are ignored.
+                elif field == "account_update":
+                    whatsapp_signup.apply_account_update(db, waba_id, value)
     db.commit()
     return {"received": True, "updated": updated}

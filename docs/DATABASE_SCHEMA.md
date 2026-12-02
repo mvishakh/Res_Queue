@@ -17,8 +17,9 @@ PostgreSQL on Supabase, defined by SQLAlchemy 2.0 models ([`backend/app/models`]
 | `table_allocations` | Allocation history (never deleted) — each row is one table **occupancy session**: table, entry, status, type, `allocated_at` (start, DB clock), `ended_at`, `occupancy_duration_seconds` (set when the session ends), end reason, staff | **one ACTIVE per table**, **one ACTIVE per entry** (partial uniques); guard trigger; check: duration is set exactly when the session has ended |
 | `menu_categories` | Category name, description, order, visibility | unique (restaurant, name) |
 | `menu_items` | Name, description, price, image URL/path, `dietary_type` (VEG/NON_VEG), availability | price ≥ 0 |
-| `whatsapp_configurations` | Per restaurant: enabled flag, phone number id override, template names, language | PK restaurant_id |
-| `whatsapp_messages` | Outbox + delivery record: type, payload, status, `wa_message_id`, attempts, next attempt, error, sent/delivered/read/failed times | wamid unique; one MENU per entry; one TABLE_READY per allocation |
+| `whatsapp_configurations` | Per restaurant: enabled flag, template names, language, dev-fallback phone number id override | PK restaurant_id |
+| `whatsapp_integrations` | Per restaurant: own WhatsApp Business connection — WABA id, phone number id, display number, verified name, **encrypted** access token, status (`CONNECTED` / `TOKEN_INVALID` / `DISCONNECTED`), last error, connected time | PK restaurant_id; phone number id unique (partial); CONNECTED ⇒ token, phone and WABA present; no browser access |
+| `whatsapp_messages` | Outbox + delivery record: type, payload, status, `wa_message_id`, `sender_phone_number_id` (webhook routing), attempts, next attempt, error, sent/delivered/read/failed times | wamid unique; one MENU per entry; one TABLE_READY per allocation |
 | `activity_logs` | Action, entity, actor (NULL = system), JSON details, time | index (restaurant, time) |
 
 **Same-restaurant foreign keys:** `customers`, `queue_entries`, `menu_categories`, `dining_tables` and `table_allocations` carry a unique `(restaurant_id, id)` key, and every reference to them is a foreign key on `(restaurant_id, <ref>_id)`. The database therefore rejects any row that links two restaurants. See [Multi-tenant architecture](MULTI_TENANT_ARCHITECTURE.md).
@@ -48,7 +49,7 @@ restaurants 1─* customers 1─* queue_entries 1─* table_allocations *─1 di
 dining_tables.current_allocation_id ─▶ table_allocations   (circular FK, added after both tables)
 queue_entries / table_allocations 1─* whatsapp_messages
 restaurants 1─* menu_categories 1─* menu_items
-restaurants 1─1 whatsapp_configurations ; restaurants 1─* activity_logs
+restaurants 1─1 whatsapp_configurations ; restaurants 1─1 whatsapp_integrations ; restaurants 1─* activity_logs
 ```
 
 ## Migrations
@@ -62,6 +63,7 @@ restaurants 1─1 whatsapp_configurations ; restaurants 1─* activity_logs
 | `0005` | `restaurants.join_code` (backfilled from slug), `join_code_updated_at`, `public_join_enabled`; `queue_entries.registration_source` |
 | `0006` | `table_allocations.occupancy_duration_seconds` (backfilled for finished sessions) + consistency check |
 | `0007` | Same-restaurant foreign keys; `restaurant_branding` (logo moved from `restaurants.logo_url`); `restaurants.is_active`; pinned `search_path` on the allocation trigger function |
+| `0008` | `whatsapp_integrations` (per-restaurant WhatsApp Business connection, encrypted token) and `whatsapp_messages.sender_phone_number_id` |
 
 ```bash
 alembic upgrade head      # apply

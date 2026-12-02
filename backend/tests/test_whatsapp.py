@@ -174,7 +174,7 @@ def test_missing_server_credentials_fail_honestly(db, manager_ctx, monkeypatch):
     [msg] = messages(db)
     monkeypatch.setattr(get_settings(), "whatsapp_access_token", "")
     assert whatsapp_service.deliver_message(db, msg.id) == MessageStatus.FAILED
-    assert "not configured" in messages(db)[0].last_error
+    assert "not connected" in messages(db)[0].last_error
 
 
 def test_staff_can_retry_a_failed_message(db, manager_ctx, captured_dispatch):

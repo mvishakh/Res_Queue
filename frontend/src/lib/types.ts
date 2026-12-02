@@ -254,14 +254,31 @@ export interface Restaurant {
   menu_intro: string | null
 }
 
+export type WhatsAppConnectionStatus = 'CONNECTED' | 'TOKEN_INVALID' | 'DISCONNECTED'
+
+/** The restaurant's own WhatsApp Business connection (never includes the access token). */
+export interface WhatsAppConnection {
+  status: WhatsAppConnectionStatus
+  waba_id: string | null
+  phone_number_id: string | null
+  display_phone_number: string | null
+  verified_name: string | null
+  connected_at: string | null
+  last_error: string | null
+}
+
 export interface WhatsAppConfig {
   is_enabled: boolean
+  /** Development fallback override only — not shown in the UI */
   phone_number_id: string | null
   menu_template_name: string
   table_ready_template_name: string
   template_language: string
   server_credentials_configured: boolean
   webhook_configured: boolean
+  connection: WhatsAppConnection
+  sending_via: 'restaurant' | 'development_fallback' | null
+  signup: { available: boolean; app_id: string | null; config_id: string | null; graph_api_version: string; missing: string[] }
 }
 
 export interface StaffMember {

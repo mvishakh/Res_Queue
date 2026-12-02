@@ -1,0 +1,255 @@
+"""Connecting a restaurant's own WhatsApp Business Account (Meta Embedded Signup).
+
+Flow (see docs/WHATSAPP_INTEGRATION.md → "Per-restaurant connection"):
+
+1. Browser: the owner clicks "Connect WhatsApp Business". Meta's JavaScript SDK opens the
+   Embedded Signup popup (FB.login with our configuration id). The owner logs in to Meta,
+   picks or creates a WhatsApp Business Account and phone number.
+2. Meta returns a short-lived authorization `code` to FB.login, and posts the chosen
+   `waba_id` and `phone_number_id` to the page (message event "WA_EMBEDDED_SIGNUP").
+3. The browser sends {code, waba_id, phone_number_id} to POST /api/settings/whatsapp/connect.
+4. Server (this module): exchange the code for an access token with our app id + secret,
+   confirm the phone number belongs to that WABA, subscribe our app to the WABA's webhooks,
+   then store the token *encrypted* and mark the integration CONNECTED.
+
+The token never reaches the browser and is never logged. Everything here calls Meta's
+official Graph API; nothing is simulated. Until a real Meta app with Embedded Signup and
+the required permissions is configured, `signup_config()` reports it as unavailable.
+"""
+
+import logging
+import re
+import uuid
+from datetime import datetime
+
+import httpx
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.crypto import decrypt_secret, encrypt_secret, encryption_configured
+from app.core.errors import ConflictError, NotFoundError, ServiceUnavailable, ValidationFailed
+from app.core.security import StaffContext
+from app.models import WhatsAppIntegration
+from app.models.enums import WhatsAppConnectionStatus
+from app.services.common import db_now, lock_restaurant, log_activity
+
+logger = logging.getLogger(__name__)
+GRAPH = "https://graph.facebook.com"
+_META_ID = re.compile(r"^\d{5,32}$")
+
+
+class SignupConfigOut(BaseModel):
+    """Public values the browser needs to open Embedded Signup (no secrets)."""
+
+    available: bool
+    app_id: str | None
+    config_id: str | None
+    graph_api_version: str
+    missing: list[str]
+
+
+class ConnectIn(BaseModel):
+    code: str = Field(min_length=10, max_length=2048)
+    waba_id: str
+    phone_number_id: str
+
+    @field_validator("waba_id", "phone_number_id")
+    @classmethod
+    def meta_id(cls, v: str) -> str:
+        v = v.strip()
+        if not _META_ID.fullmatch(v):
+            raise ValueError("Invalid Meta id")
+        return v
+
+
+def signup_config() -> SignupConfigOut:
+    s = get_settings()
+    missing = [
+        name
+        for name, ok in (
+            ("META_APP_ID", bool(s.meta_app_id)),
+            ("META_EMBEDDED_SIGNUP_CONFIG_ID", bool(s.meta_embedded_signup_config_id)),
+            ("WHATSAPP_APP_SECRET", bool(s.whatsapp_app_secret)),
+            ("WHATSAPP_TOKEN_ENCRYPTION_KEY", encryption_configured()),
+        )
+        if not ok
+    ]
+    return SignupConfigOut(
+        available=not missing,
+        app_id=s.meta_app_id or None,
+        config_id=s.meta_embedded_signup_config_id or None,
+        graph_api_version=s.whatsapp_api_version,
+        missing=missing,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Graph API calls (errors never include the URL, which can carry the app secret)
+# ---------------------------------------------------------------------------
+
+
+def _http() -> httpx.Client:
+    return httpx.Client(timeout=20.0)
+
+
+def _graph(method: str, path: str, *, token: str | None = None, params: dict | None = None) -> dict:
+    url = f"{GRAPH}/{get_settings().whatsapp_api_version}/{path}"
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    try:
+        with _http() as http:
+            response = http.request(method, url, params=params, headers=headers)
+    except httpx.HTTPError as exc:
+        logger.warning("Meta Graph %s %s failed: %s", method, path.split("?")[0], type(exc).__name__)
+        raise ServiceUnavailable("Could not reach Meta. Please try again.") from None
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if response.status_code >= 400 or "error" in body:
+        error = body.get("error") or {}
+        detail = error.get("error_user_msg") or error.get("message") or f"HTTP {response.status_code}"
+        logger.warning("Meta Graph %s %s rejected: code=%s", method, path.split("?")[0], error.get("code"))
+        raise ValidationFailed(f"Meta rejected the request: {detail}")
+    return body
+
+
+def _exchange_code(code: str) -> str:
+    s = get_settings()
+    body = _graph("GET", "oauth/access_token", params={
+        "client_id": s.meta_app_id, "client_secret": s.whatsapp_app_secret, "code": code,
+    })
+    token = body.get("access_token")
+    if not token:
+        raise ValidationFailed("Meta did not return an access token for this sign-up")
+    return token
+
+
+def _find_phone(token: str, waba_id: str, phone_number_id: str) -> dict:
+    body = _graph("GET", f"{waba_id}/phone_numbers", token=token,
+                  params={"fields": "id,display_phone_number,verified_name"})
+    for phone in body.get("data", []):
+        if str(phone.get("id")) == phone_number_id:
+            return phone
+    raise ValidationFailed("That phone number does not belong to the selected WhatsApp Business Account")
+
+
+# ---------------------------------------------------------------------------
+# Connect / disconnect (owner only — enforced by the route)
+# ---------------------------------------------------------------------------
+
+
+def connect(db: Session, ctx: StaffContext, data: ConnectIn) -> WhatsAppIntegration:
+    config = signup_config()
+    if not config.available:
+        raise ServiceUnavailable("WhatsApp Embedded Signup is not configured on the server: " + ", ".join(config.missing))
+
+    lock_restaurant(db, ctx.restaurant_id)
+    other = db.scalar(
+        select(WhatsAppIntegration.restaurant_id).where(
+            WhatsAppIntegration.phone_number_id == data.phone_number_id,
+            WhatsAppIntegration.restaurant_id != ctx.restaurant_id,
+        )
+    )
+    if other is not None:
+        raise ConflictError("This WhatsApp number is already connected to another restaurant")
+
+    token = _exchange_code(data.code)
+    phone = _find_phone(token, data.waba_id, data.phone_number_id)
+    _graph("POST", f"{data.waba_id}/subscribed_apps", token=token)  # deliver this WABA's webhooks to us
+
+    integration = db.get(WhatsAppIntegration, ctx.restaurant_id) or WhatsAppIntegration(restaurant_id=ctx.restaurant_id)
+    integration.waba_id = data.waba_id
+    integration.phone_number_id = data.phone_number_id
+    integration.display_phone_number = (phone.get("display_phone_number") or "")[:32] or None
+    integration.verified_name = (phone.get("verified_name") or "")[:255] or None
+    integration.encrypted_access_token = encrypt_secret(token)
+    integration.connection_status = WhatsAppConnectionStatus.CONNECTED
+    integration.connected_at = db_now(db)
+    integration.last_error = None
+    db.add(integration)
+    log_activity(
+        db, restaurant_id=ctx.restaurant_id, action="WHATSAPP_CONNECTED", entity_type="whatsapp_integration",
+        actor_id=ctx.staff_id,
+        details={"waba_id": data.waba_id, "phone": integration.display_phone_number, "name": integration.verified_name},
+    )
+    db.commit()
+    return integration
+
+
+def _clear(integration: WhatsAppIntegration, reason: str) -> None:
+    integration.connection_status = WhatsAppConnectionStatus.DISCONNECTED
+    integration.encrypted_access_token = None
+    integration.phone_number_id = None  # frees the number for a future connection
+    integration.last_error = reason
+
+
+def disconnect(db: Session, ctx: StaffContext) -> WhatsAppIntegration:
+    lock_restaurant(db, ctx.restaurant_id)
+    integration = db.get(WhatsAppIntegration, ctx.restaurant_id)
+    if integration is None or integration.connection_status == WhatsAppConnectionStatus.DISCONNECTED:
+        raise NotFoundError("WhatsApp is not connected for this restaurant")
+    # Best effort: stop Meta sending this WABA's webhooks to us. Never blocks disconnecting.
+    if integration.encrypted_access_token and integration.waba_id:
+        try:
+            _graph("DELETE", f"{integration.waba_id}/subscribed_apps", token=decrypt_secret(integration.encrypted_access_token))
+        except Exception:  # expired token, Meta outage … the local disconnect still happens
+            logger.info("Could not unsubscribe WABA %s from webhooks during disconnect", integration.waba_id)
+    _clear(integration, "Disconnected by the owner")
+    log_activity(
+        db, restaurant_id=ctx.restaurant_id, action="WHATSAPP_DISCONNECTED", entity_type="whatsapp_integration",
+        actor_id=ctx.staff_id, details={"waba_id": integration.waba_id, "phone": integration.display_phone_number},
+    )
+    db.commit()
+    return integration
+
+
+# ---------------------------------------------------------------------------
+# Webhook: Meta account events (caller commits)
+# ---------------------------------------------------------------------------
+
+_REVOKED_EVENTS = {"PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED", "ACCOUNT_DELETED"}
+
+
+def apply_account_update(db: Session, waba_id: str, value: dict) -> bool:
+    """The business removed our app's access (or deleted the WABA): stop using that token.
+    Only the integration with this exact WABA id is touched."""
+    event = str(value.get("event") or "").upper()
+    if not waba_id or event not in _REVOKED_EVENTS:
+        return False
+    changed = False
+    for integration in db.scalars(
+        select(WhatsAppIntegration).where(
+            WhatsAppIntegration.waba_id == waba_id,
+            WhatsAppIntegration.connection_status != WhatsAppConnectionStatus.DISCONNECTED,
+        )
+    ):
+        _clear(integration, f"Access removed in Meta ({event})")
+        log_activity(
+            db, restaurant_id=integration.restaurant_id, action="WHATSAPP_ACCESS_REVOKED",
+            entity_type="whatsapp_integration", details={"waba_id": waba_id, "event": event},
+        )
+        changed = True
+    return changed
+
+
+def integration_out(integration: WhatsAppIntegration | None) -> dict:
+    """What the settings page may see. Never includes the token."""
+    if integration is None:
+        return {"status": WhatsAppConnectionStatus.DISCONNECTED.value, "waba_id": None, "phone_number_id": None,
+                "display_phone_number": None, "verified_name": None, "connected_at": None, "last_error": None}
+    return {
+        "status": integration.connection_status.value,
+        "waba_id": integration.waba_id,
+        "phone_number_id": integration.phone_number_id,
+        "display_phone_number": integration.display_phone_number,
+        "verified_name": integration.verified_name,
+        "connected_at": integration.connected_at.isoformat() if isinstance(integration.connected_at, datetime) else None,
+        "last_error": integration.last_error,
+    }
+
+
+def restaurant_integration(db: Session, restaurant_id: uuid.UUID) -> WhatsAppIntegration | None:
+    return db.get(WhatsAppIntegration, restaurant_id)
+

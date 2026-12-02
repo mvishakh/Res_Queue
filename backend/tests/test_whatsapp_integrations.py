@@ -1,0 +1,262 @@
+"""Per-restaurant WhatsApp integrations: credentials, Embedded Signup, webhooks, isolation."""
+
+import json
+
+import httpx
+import pytest
+from sqlalchemy import select, text
+
+from app.core.config import get_settings
+from app.core.crypto import decrypt_secret, encrypt_secret
+from app.models import WhatsAppIntegration
+from app.models.enums import MessageStatus, StaffRole, WhatsAppConnectionStatus
+from app.services import whatsapp_credentials, whatsapp_service, whatsapp_signup
+from tests.conftest import auth, ctx_for, make_restaurant, make_staff
+from tests.test_allocation_engine import register
+from tests.test_whatsapp import client_returning, messages, meta_error, ok, sign, status_payload
+
+TOKEN_A = "EAAG-restaurant-a-secret-token"
+TOKEN_B = "EAAG-restaurant-b-secret-token"
+
+
+def connect_directly(db, restaurant, phone_id, token, status=WhatsAppConnectionStatus.CONNECTED, waba="555000111"):
+    db.add(WhatsAppIntegration(
+        restaurant_id=restaurant.id, waba_id=waba, phone_number_id=phone_id, display_phone_number="+91 90000 00000",
+        verified_name=restaurant.name, encrypted_access_token=encrypt_secret(token), connection_status=status,
+    ))
+    db.commit()
+
+
+@pytest.fixture
+def capture_sends(monkeypatch):
+    """Record (token, phone_number_id) of every send; Meta answers OK."""
+    sent = []
+
+    def fake_get_client(token):
+        client, _ = client_returning(ok(f"wamid.{len(sent)}"))
+        original = client.send
+
+        def send(phone_number_id, payload):
+            sent.append((token, phone_number_id))
+            return original(phone_number_id, payload)
+
+        client.send = send
+        return client
+
+    monkeypatch.setattr(whatsapp_service, "get_client", fake_get_client)
+    return sent
+
+
+def queue_menu(db, restaurant):
+    manager = make_staff(db, restaurant, StaffRole.QUEUE_MANAGER)
+    register(db, ctx_for(restaurant, manager, StaffRole.QUEUE_MANAGER), "Guest", 2)
+    return [m for m in messages(db) if m.restaurant_id == restaurant.id][-1]
+
+
+# --- Credential resolution ------------------------------------------------------------------
+
+
+def test_each_restaurant_sends_with_its_own_number_and_token(db, capture_sends):
+    a, b = make_restaurant(db, name="A"), make_restaurant(db, name="B")
+    connect_directly(db, a, "100000000001", TOKEN_A, waba="555000001")
+    connect_directly(db, b, "100000000002", TOKEN_B, waba="555000002")
+    msg_a, msg_b = queue_menu(db, a), queue_menu(db, b)
+    assert whatsapp_service.deliver_message(db, msg_a.id) == MessageStatus.SENT
+    assert whatsapp_service.deliver_message(db, msg_b.id) == MessageStatus.SENT
+    assert capture_sends == [(TOKEN_A, "100000000001"), (TOKEN_B, "100000000002")]
+    db.expire_all()
+    assert db.get(type(msg_a), msg_a.id).sender_phone_number_id == "100000000001"
+
+
+def test_broken_connection_never_falls_back_to_another_number(db, capture_sends):
+    r = make_restaurant(db)
+    connect_directly(db, r, "100000000003", TOKEN_A, status=WhatsAppConnectionStatus.TOKEN_INVALID)
+    msg = queue_menu(db, r)
+    assert whatsapp_service.deliver_message(db, msg.id) == MessageStatus.FAILED
+    assert capture_sends == []  # the shared fallback number (enabled in tests) was NOT used
+    assert "Reconnect" in messages(db)[-1].last_error
+
+
+def test_without_connection_or_fallback_nothing_is_sent(db, capture_sends, monkeypatch):
+    monkeypatch.setattr(get_settings(), "whatsapp_env_fallback", False)
+    msg = queue_menu(db, make_restaurant(db))
+    assert whatsapp_service.deliver_message(db, msg.id) == MessageStatus.FAILED
+    assert capture_sends == [] and "not connected" in messages(db)[-1].last_error
+
+
+def test_development_fallback_is_used_only_when_enabled(db, capture_sends):
+    msg = queue_menu(db, make_restaurant(db))
+    assert whatsapp_service.deliver_message(db, msg.id) == MessageStatus.SENT
+    assert capture_sends == [("test-token", "1234567890")]  # env credentials from conftest
+
+
+def test_fallback_refuses_a_number_connected_to_another_restaurant(db, capture_sends):
+    owner_of_number = make_restaurant(db, name="Owner of number")
+    connect_directly(db, owner_of_number, "1234567890", TOKEN_A)  # the env fallback number
+    msg = queue_menu(db, make_restaurant(db, name="Other"))
+    assert whatsapp_service.deliver_message(db, msg.id) == MessageStatus.FAILED
+    assert capture_sends == []
+
+
+def test_rejected_token_marks_the_connection_for_reconnect(db, monkeypatch):
+    r = make_restaurant(db)
+    connect_directly(db, r, "100000000004", TOKEN_A)
+    client, _ = client_returning(meta_error(401, 190, "Error validating access token: Session has expired"))
+    monkeypatch.setattr(whatsapp_service, "get_client", lambda *_: client)
+    msg = queue_menu(db, r)
+    assert whatsapp_service.deliver_message(db, msg.id) == MessageStatus.FAILED
+    db.expire_all()
+    assert db.get(WhatsAppIntegration, r.id).connection_status == WhatsAppConnectionStatus.TOKEN_INVALID
+
+
+# --- Secrets ----------------------------------------------------------------------------------
+
+
+def test_token_is_encrypted_at_rest_and_never_returned(client, db, restaurant, owner):
+    connect_directly(db, restaurant, "100000000005", TOKEN_A)
+    stored = db.scalar(text("SELECT encrypted_access_token FROM whatsapp_integrations WHERE restaurant_id = :r"), {"r": restaurant.id})
+    assert TOKEN_A not in stored and decrypt_secret(stored) == TOKEN_A
+    body = client.get("/api/settings/whatsapp", headers=auth(owner)).text
+    assert TOKEN_A not in body and "encrypted" not in body
+    assert json.loads(body)["connection"]["status"] == "CONNECTED" and json.loads(body)["sending_via"] == "restaurant"
+
+
+def test_credentials_repr_hides_the_token():
+    creds = whatsapp_credentials.WhatsAppCredentials("1", TOKEN_A, "restaurant")
+    assert TOKEN_A not in repr(creds)
+
+
+# --- Embedded Signup (Meta Graph API mocked) --------------------------------------------------
+
+
+@pytest.fixture
+def fake_graph(monkeypatch):
+    """A fake Graph API. `state` controls answers; `calls` records (method, path, query, auth)."""
+    state = {"phones": [{"id": "200000000001", "display_phone_number": "+91 98765 43210", "verified_name": "Spice Garden"}]}
+    calls = []
+
+    def handler(request: httpx.Request):
+        path = request.url.path.split("/", 2)[2]  # drop /v23.0/
+        calls.append((request.method, path, dict(request.url.params), request.headers.get("authorization")))
+        if path == "oauth/access_token":
+            if request.url.params.get("code") == "bad-code-xxxx":
+                return httpx.Response(400, json={"error": {"message": "Invalid verification code format.", "code": 100}})
+            return httpx.Response(200, json={"access_token": "EAAG-new-business-token", "token_type": "bearer"})
+        if path.endswith("/phone_numbers"):
+            return httpx.Response(200, json={"data": state["phones"]})
+        if path.endswith("/subscribed_apps"):
+            return httpx.Response(200, json={"success": True})
+        return httpx.Response(404, json={"error": {"message": "unexpected"}})
+
+    monkeypatch.setattr(whatsapp_signup, "_http", lambda: httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(get_settings(), "whatsapp_app_secret", "test-app-secret")
+    return state, calls
+
+
+CONNECT = {"code": "one-time-code-123", "waba_id": "300000000001", "phone_number_id": "200000000001"}
+
+
+def test_owner_connects_with_embedded_signup(client, db, restaurant, owner, fake_graph):
+    _, calls = fake_graph
+    r = client.post("/api/settings/whatsapp/connect", json=CONNECT, headers=auth(owner))
+    assert r.status_code == 200, r.text
+    conn = r.json()["connection"]
+    assert conn["status"] == "CONNECTED" and conn["display_phone_number"] == "+91 98765 43210"
+    assert "EAAG-new-business-token" not in r.text
+    integration = db.get(WhatsAppIntegration, restaurant.id)
+    assert decrypt_secret(integration.encrypted_access_token) == "EAAG-new-business-token"
+    # code exchanged with our app id + secret; then phone verified and webhooks subscribed with the new token
+    assert calls[0][1] == "oauth/access_token" and calls[0][2]["client_id"] == get_settings().meta_app_id
+    assert ("POST", "300000000001/subscribed_apps", {}, "Bearer EAAG-new-business-token") in calls
+
+
+def test_phone_must_belong_to_the_chosen_business_account(client, owner, fake_graph):
+    state, _ = fake_graph
+    state["phones"] = [{"id": "299999999999", "display_phone_number": "+1 555 0100"}]
+    r = client.post("/api/settings/whatsapp/connect", json=CONNECT, headers=auth(owner))
+    assert r.status_code == 422 and "does not belong" in r.json()["error"]["message"]
+
+
+def test_meta_rejection_is_reported_without_leaking_the_secret(client, owner, fake_graph):
+    r = client.post("/api/settings/whatsapp/connect", json={**CONNECT, "code": "bad-code-xxxx"}, headers=auth(owner))
+    assert r.status_code == 422 and "Invalid verification code" in r.json()["error"]["message"]
+    assert "test-app-secret" not in r.text
+
+
+def test_a_number_cannot_be_connected_to_two_restaurants(client, db, owner, fake_graph):
+    connect_directly(db, make_restaurant(db, name="Elsewhere"), CONNECT["phone_number_id"], TOKEN_B)
+    r = client.post("/api/settings/whatsapp/connect", json=CONNECT, headers=auth(owner))
+    assert r.status_code == 409
+
+
+def test_only_owners_manage_the_connection(client, manager, waiter, fake_graph):
+    for staff in (manager, waiter):
+        assert client.post("/api/settings/whatsapp/connect", json=CONNECT, headers=auth(staff)).status_code == 403
+        assert client.post("/api/settings/whatsapp/disconnect", headers=auth(staff)).status_code == 403
+
+
+def test_connect_reports_missing_server_setup(client, owner, fake_graph, monkeypatch):
+    monkeypatch.setattr(get_settings(), "meta_embedded_signup_config_id", "")
+    r = client.post("/api/settings/whatsapp/connect", json=CONNECT, headers=auth(owner))
+    assert r.status_code == 503 and "META_EMBEDDED_SIGNUP_CONFIG_ID" in r.json()["error"]["message"]
+
+
+def test_disconnect_clears_the_token_and_frees_the_number(client, db, restaurant, owner, fake_graph):
+    _, calls = fake_graph
+    connect_directly(db, restaurant, "200000000009", TOKEN_A, waba="300000000009")
+    r = client.post("/api/settings/whatsapp/disconnect", headers=auth(owner))
+    assert r.status_code == 200 and r.json()["connection"]["status"] == "DISCONNECTED"
+    db.expire_all()
+    integration = db.get(WhatsAppIntegration, restaurant.id)
+    assert integration.encrypted_access_token is None and integration.phone_number_id is None
+    assert ("DELETE", "300000000009/subscribed_apps", {}, f"Bearer {TOKEN_A}") in calls
+
+
+# --- Webhook routing --------------------------------------------------------------------------
+
+
+def post_webhook(client, payload):
+    body = json.dumps(payload).encode()
+    return client.post("/api/webhooks/whatsapp", content=body, headers={"X-Hub-Signature-256": sign(body)})
+
+
+def test_status_updates_only_apply_to_the_number_that_sent_the_message(client, db, capture_sends):
+    r = make_restaurant(db)
+    connect_directly(db, r, "100000000010", TOKEN_A)
+    msg = queue_menu(db, r)
+    whatsapp_service.deliver_message(db, msg.id)
+    wamid = messages(db)[-1].wa_message_id
+
+    forged = status_payload(wamid, "read")
+    forged["entry"][0]["changes"][0]["value"]["metadata"]["phone_number_id"] = "100000000099"  # another number
+    assert post_webhook(client, forged).json()["updated"] == 0
+
+    genuine = status_payload(wamid, "delivered")
+    genuine["entry"][0]["changes"][0]["value"]["metadata"]["phone_number_id"] = "100000000010"
+    assert post_webhook(client, genuine).json()["updated"] == 1
+    assert messages(db)[-1].status == MessageStatus.DELIVERED
+
+
+def test_meta_revoking_access_disconnects_only_that_account(client, db):
+    a, b = make_restaurant(db, name="A"), make_restaurant(db, name="B")
+    connect_directly(db, a, "100000000011", TOKEN_A, waba="555000011")
+    connect_directly(db, b, "100000000012", TOKEN_B, waba="555000012")
+    payload = {"object": "whatsapp_business_account", "entry": [{"id": "555000011", "changes": [
+        {"field": "account_update", "value": {"event": "PARTNER_REMOVED"}}]}]}
+    assert post_webhook(client, payload).status_code == 200
+    db.expire_all()
+    assert db.get(WhatsAppIntegration, a.id).connection_status == WhatsAppConnectionStatus.DISCONNECTED
+    assert db.get(WhatsAppIntegration, a.id).encrypted_access_token is None
+    assert db.get(WhatsAppIntegration, b.id).connection_status == WhatsAppConnectionStatus.CONNECTED
+
+
+def test_database_refuses_a_connected_row_without_credentials(db, restaurant):
+    from sqlalchemy.exc import IntegrityError
+
+    db.add(WhatsAppIntegration(restaurant_id=restaurant.id, connection_status=WhatsAppConnectionStatus.CONNECTED))
+    with pytest.raises(IntegrityError):
+        db.flush()
+    db.rollback()
+    assert db.scalar(select(WhatsAppIntegration).where(WhatsAppIntegration.restaurant_id == restaurant.id)) is None
+
+

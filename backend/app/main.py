@@ -1,4 +1,6 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -18,7 +20,24 @@ logger = logging.getLogger("smart_queue")
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # Without a Celery worker, the API itself sweeps the WhatsApp outbox every 30 s.
+    if settings.whatsapp_sender == "api":
+        from app.workers import api_sender
+
+        api_sender.start()
+        try:
+            yield
+        finally:
+            api_sender.stop()
+    else:
+        yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Smart Queue API",
     version="1.0.0",
     description="Restaurant waiting list and automated FCFS + Table Matching allocation.",

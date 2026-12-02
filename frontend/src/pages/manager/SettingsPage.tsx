@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Armchair, MessageCircle, Pencil, Plus, ScrollText, Sofa, Store, Trash2, UsersRound } from 'lucide-react'
+import { Armchair, Pencil, Plus, ScrollText, Sofa, Store, Trash2, UsersRound } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../../auth/AuthContext'
@@ -7,10 +7,11 @@ import { useToast } from '../../components/Toast'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, CardHeader, Tabs, Toggle } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
-import { useActivity, useRestaurant, useStaff, useTables, useWhatsAppConfig } from '../../lib/queries'
+import { useActivity, useRestaurant, useStaff, useTables } from '../../lib/queries'
 import { ROLE_LABELS } from '../../lib/roles'
-import type { DiningTable, Restaurant, StaffRole, WhatsAppConfig } from '../../lib/types'
+import type { DiningTable, Restaurant, StaffRole } from '../../lib/types'
 import { BrandingSettings } from './BrandingSettings'
+import { WhatsAppSettings } from './WhatsAppSettings'
 
 const TABS: { key: string; label: string }[] = [
   { key: 'restaurant', label: 'Restaurant' },
@@ -202,54 +203,6 @@ function StaffSettings() {
           </form>
         )}
       </Modal>
-    </Card>
-  )
-}
-
-function WhatsAppSettings() {
-  const { data } = useWhatsAppConfig()
-  return data ? <WhatsAppForm initial={data} /> : <Spinner />
-}
-
-function WhatsAppForm({ initial }: { initial: WhatsAppConfig }) {
-  const [form, setForm] = useState<WhatsAppConfig>(initial)
-  const [error, setError] = useState<string | null>(null)
-  const qc = useQueryClient()
-  const toast = useToast()
-  const save = useMutation({
-    mutationFn: (f: WhatsAppConfig) =>
-      api<WhatsAppConfig>('/settings/whatsapp', {
-        method: 'PUT',
-        body: { is_enabled: f.is_enabled, phone_number_id: f.phone_number_id || null, menu_template_name: f.menu_template_name, table_ready_template_name: f.table_ready_template_name, template_language: f.template_language },
-      }),
-    onSuccess: () => { setError(null); toast('WhatsApp settings saved'); qc.invalidateQueries({ queryKey: ['whatsapp-config'] }) },
-    onError: (e) => setError(errorMessage(e)),
-  })
-  return (
-    <Card className="max-w-3xl">
-      <CardHeader title="WhatsApp" icon={MessageCircle} description="Meta WhatsApp Cloud API messages for this restaurant" />
-      <form onSubmit={(e) => { e.preventDefault(); save.mutate(form) }}>
-        <div className="space-y-5 p-6">
-        {error && <ErrorBanner>{error}</ErrorBanner>}
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Badge tone={form.server_credentials_configured ? 'ok' : 'bad'}>{form.server_credentials_configured ? 'API credentials configured' : 'API credentials missing on server'}</Badge>
-          <Badge tone={form.webhook_configured ? 'ok' : 'warn'}>{form.webhook_configured ? 'Webhook configured' : 'Webhook not configured (no delivery tracking)'}</Badge>
-        </div>
-        <p className="text-sm text-ink-muted">
-          Messages use the official Meta WhatsApp Cloud API with approved templates. The access token is a server secret set by the administrator — it is never stored here.
-        </p>
-        <Toggle checked={form.is_enabled} onChange={(v) => setForm({ ...form, is_enabled: v })} label="Send WhatsApp messages for this restaurant" description="Menu link on registration and a message when the table is ready." />
-        <Field label="Phone number ID (optional)" hint="Leave empty to use the server default WHATSAPP_PHONE_NUMBER_ID"><Input value={form.phone_number_id ?? ''} onChange={(e) => setForm({ ...form, phone_number_id: e.target.value })} /></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Menu template name"><Input required value={form.menu_template_name} onChange={(e) => setForm({ ...form, menu_template_name: e.target.value })} /></Field>
-          <Field label="Table-ready template name"><Input required value={form.table_ready_template_name} onChange={(e) => setForm({ ...form, table_ready_template_name: e.target.value })} /></Field>
-          <Field label="Template language code" hint="e.g. en, en_US"><Input required value={form.template_language} onChange={(e) => setForm({ ...form, template_language: e.target.value })} /></Field>
-        </div>
-        </div>
-        <div className="flex justify-end border-t border-line bg-subtle/60 px-6 py-4">
-          <Button type="submit" loading={save.isPending}>Save WhatsApp settings</Button>
-        </div>
-      </form>
     </Card>
   )
 }

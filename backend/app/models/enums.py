@@ -46,6 +46,12 @@ class DietaryType(StrEnum):
     NON_VEG = "NON_VEG"
 
 
+class WhatsAppConnectionStatus(StrEnum):
+    CONNECTED = "CONNECTED"  # token verified and usable
+    TOKEN_INVALID = "TOKEN_INVALID"  # Meta rejected the token (expired / revoked): reconnect needed
+    DISCONNECTED = "DISCONNECTED"  # removed by the owner or by Meta (app access revoked)
+
+
 class RegistrationSource(StrEnum):
     STAFF = "STAFF"  # entered by a Queue Manager at the desk
     QR_SELF = "QR_SELF"  # customer scanned the restaurant's QR code and registered themselves

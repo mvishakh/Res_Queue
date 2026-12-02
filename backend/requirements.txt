@@ -13,3 +13,4 @@ phonenumbers>=8.13
 python-multipart>=0.0.9
 tzdata>=2024.1
 segno>=1.6
+cryptography>=42  # Fernet encryption of WhatsApp access tokens

@@ -4,7 +4,7 @@ from app.models.menu import MenuCategory, MenuItem
 from app.models.queue import Customer, QueueCounter, QueueEntry
 from app.models.restaurant import Restaurant, RestaurantBranding, RestaurantStaff, StaffProfile
 from app.models.table import DiningTable, TableAllocation
-from app.models.whatsapp import WhatsAppConfiguration, WhatsAppMessage
+from app.models.whatsapp import WhatsAppConfiguration, WhatsAppIntegration, WhatsAppMessage
 
 __all__ = [
     "ActivityLog",
@@ -21,5 +21,6 @@ __all__ = [
     "StaffProfile",
     "TableAllocation",
     "WhatsAppConfiguration",
+    "WhatsAppIntegration",
     "WhatsAppMessage",
 ]

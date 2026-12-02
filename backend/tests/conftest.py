@@ -18,6 +18,10 @@ os.environ["SUPABASE_URL"] = ""
 os.environ["SUPABASE_SERVICE_ROLE_KEY"] = ""
 os.environ["WHATSAPP_ACCESS_TOKEN"] = "test-token"
 os.environ["WHATSAPP_PHONE_NUMBER_ID"] = "1234567890"
+os.environ["WHATSAPP_ENV_FALLBACK"] = "true"  # existing tests send through the shared test number
+os.environ["WHATSAPP_TOKEN_ENCRYPTION_KEY"] = "8nrsx6xS1ZfaPw0XcnWqv8xNaeXC_a4ePpV47QV6GaY="  # test-only key
+os.environ["META_APP_ID"] = "111111111111"
+os.environ["META_EMBEDDED_SIGNUP_CONFIG_ID"] = "222222222222"
 os.environ["WHATSAPP_APP_SECRET"] = "test-app-secret"
 os.environ["WHATSAPP_WEBHOOK_VERIFY_TOKEN"] = "test-verify-token"
 os.environ["PUBLIC_APP_URL"] = "https://menu.example.test"

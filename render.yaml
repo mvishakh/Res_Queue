@@ -25,6 +25,18 @@ envVarGroups:
         sync: false
       - key: WHATSAPP_API_VERSION
         value: v23.0
+      # "api": the API sends WhatsApp messages itself (no worker/Redis). Set "celery" to use the worker below.
+      - key: WHATSAPP_SENDER
+        value: api
+      # true only while testing with the shared Meta test number (see docs/WHATSAPP_INTEGRATION.md)
+      - key: WHATSAPP_ENV_FALLBACK
+        value: "false"
+      - key: WHATSAPP_TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: META_APP_ID
+        sync: false
+      - key: META_EMBEDDED_SIGNUP_CONFIG_ID
+        sync: false
       - key: WHATSAPP_ACCESS_TOKEN
         sync: false
       - key: WHATSAPP_PHONE_NUMBER_ID
@@ -53,6 +65,7 @@ services:
       - key: CORS_ORIGINS
         sync: false
 
+  # Optional: only when WHATSAPP_SENDER=celery (needs Redis and a paid background worker).
   - type: worker
     name: smart-queue-worker
     runtime: python

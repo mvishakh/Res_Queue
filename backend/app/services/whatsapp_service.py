@@ -22,6 +22,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.core.security import StaffContext
 from app.models import DiningTable, QueueEntry, Restaurant, TableAllocation, WhatsAppConfiguration, WhatsAppMessage
 from app.models.enums import MessageStatus, MessageType
+from app.services import whatsapp_credentials
 from app.services.common import db_now, log_activity, stamp_seating_times
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,9 @@ GRAPH_API_BASE = "https://graph.facebook.com"
 # Meta error codes that indicate a temporary condition worth retrying
 # (throttling / temporary service problems). Everything else in 4xx is permanent.
 RETRYABLE_META_ERROR_CODES = {1, 2, 4, 17, 80007, 130429, 131000, 131016, 131048, 131056, 133004}
+
+# Meta error codes meaning the access token is invalid/expired/revoked or lacks permission.
+AUTH_ERROR_CODES = {102, 190, 10, 200}
 
 # Status precedence — webhook updates may arrive out of order; never move backwards.
 _STATUS_RANK = {
@@ -47,10 +51,11 @@ _STATUS_RANK = {
 
 
 class WhatsAppSendError(Exception):
-    def __init__(self, message: str, *, retryable: bool, code: int | None = None):
+    def __init__(self, message: str, *, retryable: bool, code: int | None = None, auth_failure: bool = False):
         super().__init__(message)
         self.retryable = retryable
         self.code = code
+        self.auth_failure = auth_failure  # the token itself was rejected
 
 
 class WhatsAppCloudClient:
@@ -84,13 +89,18 @@ class WhatsAppCloudClient:
             error = {}
         code = error.get("code")
         detail = (error.get("error_data") or {}).get("details") or error.get("message") or response.text[:300]
-        retryable = response.status_code >= 500 or response.status_code == 429 or code in RETRYABLE_META_ERROR_CODES
-        raise WhatsAppSendError(f"HTTP {response.status_code} (code {code}): {detail}", retryable=retryable, code=code)
+        auth_failure = response.status_code == 401 or code in AUTH_ERROR_CODES
+        retryable = not auth_failure and (
+            response.status_code >= 500 or response.status_code == 429 or code in RETRYABLE_META_ERROR_CODES
+        )
+        raise WhatsAppSendError(
+            f"HTTP {response.status_code} (code {code}): {detail}", retryable=retryable, code=code, auth_failure=auth_failure
+        )
 
 
-def get_client() -> WhatsAppCloudClient:
-    settings = get_settings()
-    return WhatsAppCloudClient(settings.whatsapp_access_token, settings.whatsapp_api_version)
+def get_client(access_token: str) -> WhatsAppCloudClient:
+    """A Cloud API client for one restaurant's token (see whatsapp_credentials.resolve)."""
+    return WhatsAppCloudClient(access_token, get_settings().whatsapp_api_version)
 
 
 # ---------------------------------------------------------------------------
@@ -259,26 +269,33 @@ def deliver_message(db: Session, message_id: uuid.UUID, client: WhatsAppCloudCli
         return message.status  # not due yet; the sweep will pick it up
 
     config = get_configuration(db, message.restaurant_id)
-    phone_number_id = (config.phone_number_id if config else None) or settings.whatsapp_phone_number_id
     if config is None or not config.is_enabled:
         message.status = MessageStatus.SKIPPED
         message.last_error = "WhatsApp messaging was disabled before delivery"
         message.next_attempt_at = None
         db.commit()
         return message.status
-    if not settings.whatsapp_access_token or not phone_number_id:
-        _mark_failed(db, message, "WhatsApp API credentials are not configured on the server", now)
+    # Always the credentials of the restaurant that owns this message — never another's.
+    try:
+        creds = whatsapp_credentials.resolve(db, message.restaurant_id)
+    except whatsapp_credentials.CredentialsUnavailable as exc:
+        _mark_failed(db, message, str(exc), now)
         db.commit()
         return message.status
 
     message.attempt_count += 1
+    message.sender_phone_number_id = creds.phone_number_id
     own_client = client is None
-    sender = client or get_client()
+    sender = client or get_client(creds.access_token)
     try:
-        wamid = sender.send(phone_number_id, message.payload)
+        wamid = sender.send(creds.phone_number_id, message.payload)
     except WhatsAppSendError as exc:
         logger.warning("WhatsApp send failed for %s (attempt %s): %s", message.id, message.attempt_count, exc)
-        if exc.retryable and message.attempt_count < settings.whatsapp_max_attempts:
+        if exc.auth_failure:
+            if creds.source == "restaurant":
+                whatsapp_credentials.mark_token_invalid(db, message.restaurant_id, str(exc))
+            _mark_failed(db, message, f"WhatsApp rejected the access token — reconnect WhatsApp in Settings. {exc}", now)
+        elif exc.retryable and message.attempt_count < settings.whatsapp_max_attempts:
             message.last_error = str(exc)
             message.next_attempt_at = now + retry_delay(message.attempt_count)
         else:
@@ -343,9 +360,13 @@ def retry_failed_message(db: Session, ctx: StaffContext, message_id: uuid.UUID) 
 # ---------------------------------------------------------------------------
 
 
-def apply_status_update(db: Session, status: dict) -> bool:
+def apply_status_update(db: Session, status: dict, *, phone_number_id: str | None) -> bool:
     """Apply one entry of `value.statuses[]` from a Meta webhook. Returns True if a
-    tracked message was updated. Caller commits."""
+    tracked message was updated. Caller commits.
+
+    `phone_number_id` is the webhook's `value.metadata.phone_number_id`. Only a message that
+    was sent from that same number is touched, so an event for one restaurant's number can
+    never change another restaurant's messages."""
     wamid = status.get("id")
     new_status = {
         "sent": MessageStatus.SENT,
@@ -353,10 +374,12 @@ def apply_status_update(db: Session, status: dict) -> bool:
         "read": MessageStatus.READ,
         "failed": MessageStatus.FAILED,
     }.get(status.get("status", ""))
-    if not wamid or new_status is None:
+    if not wamid or new_status is None or not phone_number_id:
         return False
     message = db.scalar(
-        select(WhatsAppMessage).where(WhatsAppMessage.wa_message_id == wamid).with_for_update(of=WhatsAppMessage)
+        select(WhatsAppMessage)
+        .where(WhatsAppMessage.wa_message_id == wamid, WhatsAppMessage.sender_phone_number_id == phone_number_id)
+        .with_for_update(of=WhatsAppMessage)
     )
     if message is None:
         return False

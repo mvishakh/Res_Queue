@@ -57,14 +57,39 @@ class RestaurantUpdate(BaseModel):
         return v
 
 
+class WhatsAppConnectionOut(BaseModel):
+    """The restaurant's own WhatsApp Business connection. Never contains the access token."""
+
+    status: str  # CONNECTED | TOKEN_INVALID | DISCONNECTED
+    waba_id: str | None
+    phone_number_id: str | None
+    display_phone_number: str | None
+    verified_name: str | None
+    connected_at: str | None
+    last_error: str | None
+
+
+class WhatsAppSignupOut(BaseModel):
+    available: bool
+    app_id: str | None
+    config_id: str | None
+    graph_api_version: str
+    missing: list[str]
+
+
 class WhatsAppConfigOut(BaseModel):
     is_enabled: bool
-    phone_number_id: str | None
+    phone_number_id: str | None  # development fallback override only
     menu_template_name: str
     table_ready_template_name: str
     template_language: str
+    # True when messages can actually be sent right now (own connection, or dev fallback)
     server_credentials_configured: bool
     webhook_configured: bool
+    connection: WhatsAppConnectionOut
+    # "restaurant": its own connected number · "development_fallback": the shared test number · None: cannot send
+    sending_via: str | None
+    signup: WhatsAppSignupOut
 
 
 class WhatsAppConfigIn(BaseModel):

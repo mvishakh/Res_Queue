@@ -95,7 +95,9 @@ Public pages receive the same `theme` object inside `GET /public/join/{join_code
 | Method | Path | Description |
 |---|---|---|
 | GET / PATCH | `/settings/restaurant` | Restaurant info, slug, timezone, phone region, currency, menu publishing (GET is open to all staff) |
-| GET / PUT | `/settings/whatsapp` | Enabled flag, phone number id, template names/language; reports whether server credentials and webhook are configured |
+| GET / PUT | `/settings/whatsapp` | Enabled flag, template names/language; `connection` (status, number, business account — never the token), `sending_via` (`restaurant` / `development_fallback` / null), `signup` (public Embedded Signup ids and what is missing), webhook status |
+| POST | `/settings/whatsapp/connect` | `{code, waba_id, phone_number_id}` from Meta Embedded Signup. Server exchanges the code, verifies the number belongs to the WABA, subscribes webhooks, stores the token encrypted. 409 if the number is connected to another restaurant, 503 if the server's Meta setup is incomplete |
+| POST | `/settings/whatsapp/disconnect` | Unsubscribe (best effort), delete the token, free the number |
 | GET / POST | `/staff` | List; create `{email, full_name, role, temporary_password}` via the Supabase Admin API |
 | PATCH | `/staff/{membership_id}` | `{role?, is_active?}`; the last active owner cannot be removed |
 
@@ -103,5 +105,5 @@ Public pages receive the same `theme` object inside `GET /public/join/{join_code
 | Method | Path | Description |
 |---|---|---|
 | GET | `/webhooks/whatsapp` | Meta verification (`hub.mode`, `hub.verify_token`, `hub.challenge`) |
-| POST | `/webhooks/whatsapp` | Status updates; requires a valid `X-Hub-Signature-256` |
+| POST | `/webhooks/whatsapp` | Shared by all restaurants; requires a valid `X-Hub-Signature-256`. Status updates apply only to messages sent from the event's phone number; `account_update` revocations disconnect only that WABA |
 | GET | `/health` | DB connectivity check |
