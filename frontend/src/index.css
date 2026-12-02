@@ -1,62 +1,83 @@
 @import "tailwindcss";
 
 /*
- * Smart Queue design system.
+ * Smart Queue design system — ONE fixed palette for the whole staff application.
+ *
+ * Palette: Deep Plum #29243B · Coral #E76F51 · Saffron #E9A23B · Teal #278C79 · Warm Ivory #F5F0E7.
  *
  * Every page consumes these tokens through Tailwind utilities (bg-brand-700, text-ink,
- * shadow-card, rounded-card, …) and the shared components in src/components/ui.tsx.
- * Brand, surface and font tokens are platform defaults only: each restaurant's branding
- * overrides them at runtime from the database (src/lib/theme.ts). Never put restaurant values here.
+ * bg-ok-soft, text-bad-ink, rounded-card, …), the shared components in src/components/ui.tsx
+ * and the component classes at the bottom of this file. Pages never use raw colours.
+ *
+ * The Queue Manager and Waiter dashboards always use this palette, for every restaurant.
+ * Restaurant branding is applied only on the public guest pages (QR registration and the
+ * digital menu), which override the brand/surface/font tokens at runtime (src/lib/theme.ts).
  */
 @theme {
   /* Typography — loaded in index.html */
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  /* Brand scale (derived from the restaurant's primary colour at runtime) */
-  --color-brand-50: #f5f3ff;
-  --color-brand-100: #ede9fe;
-  --color-brand-200: #ddd6fe;
-  --color-brand-300: #c4b5fd;
-  --color-brand-500: #8b5cf6;
-  --color-brand-600: #7c3aed;
-  --color-brand-700: #6d28d9;
-  --color-brand-800: #5b21b6;
-  --color-brand-900: #4c1d95;
-  --color-on-brand: #ffffff;     /* text on brand-700 surfaces (switches to dark for light brands) */
-  --color-secondary: #4c1d95;
-  --color-accent: #6d28d9;
+  /* Named palette */
+  --color-plum: #29243b;
+  --color-coral: #e76f51;
+  --color-saffron: #e9a23b;
+  --color-teal: #278c79;
+  --color-ivory: #f5f0e7;
 
-  /* Neutrals */
-  --color-ink: #1e1b3a;          /* primary text */
-  --color-ink-muted: #5f5b7a;    /* secondary text */
-  --color-canvas: #f7f6fb;       /* page background */
-  --color-line: #e7e5f0;         /* borders and dividers */
+  /* Primary action = Coral (scale: tints for fills, shades for pressed) */
+  --color-brand-50: #fdf2ee;
+  --color-brand-100: #fae0d7;
+  --color-brand-200: #f5c3b1;
+  --color-brand-300: #f0a48b;
+  --color-brand-500: #eb8a6c;
+  --color-brand-600: #ec8467;    /* hover (lighter, keeps plum text readable) */
+  --color-brand-700: #e76f51;    /* PRIMARY — main actions, active accents */
+  --color-brand-800: #d65d3f;    /* pressed */
+  --color-brand-900: #a8442d;    /* coral text on light surfaces */
+  /* Plum text on coral: 4.8:1. White on coral is only 3.1:1, so it is never used for text. */
+  --color-on-brand: #29243b;
+  --color-secondary: #29243b;
+  --color-accent: #e76f51;
+
+  /* Neutrals (warm) */
+  --color-ink: #29243b;          /* primary text */
+  --color-ink-muted: #777183;    /* secondary text */
+  --color-canvas: #f5f0e7;       /* main background: warm ivory */
   --color-surface: #ffffff;      /* cards, inputs */
-  --color-subtle: #f8f8fb;       /* table headers, quiet fills */
+  --color-line: #e5ded4;         /* borders and dividers */
+  --color-subtle: #faf7f2;       /* table headers, row hover */
 
-  /* Navigation shell (platform chrome; works with any restaurant brand) */
-  --color-sidebar: #12111a;
-  --color-sidebar-line: #262433;
-  --color-sidebar-ink: #a5a3b8;
+  /* Navigation shell: Deep Plum */
+  --color-sidebar: #29243b;
+  --color-sidebar-line: #3b3550;
+  --color-sidebar-ink: #d9d1c4;  /* warm white navigation text (10:1 on plum) */
 
-  /* Status */
-  --color-ok: #16a34a;
-  --color-ok-soft: #dcfce7;
-  --color-warn: #d97706;
-  --color-warn-soft: #fef3c7;
-  --color-bad: #dc2626;
-  --color-bad-soft: #fee2e2;
-  --color-info: #2563eb;
-  --color-info-soft: #dbeafe;
+  /* Status: base colour, strong (for white text), soft fill, readable text, border */
+  --color-ok: #278c79;           /* teal: available, completed, delivered */
+  --color-ok-hover: #1f7566;     /* success buttons (white text 5.5:1) */
+  --color-ok-soft: #e0f1ed;
+  --color-ok-ink: #1a5e52;
+  --color-ok-line: #b4dcd3;
+  --color-warn: #e9a23b;         /* saffron: waiting, pending */
+  --color-warn-soft: #fbeed8;
+  --color-warn-ink: #7a4f0f;
+  --color-warn-line: #f2d3a0;
+  --color-bad: #d9534f;          /* error: occupied, failed, destructive */
+  --color-bad-soft: #f9e3e2;
+  --color-bad-ink: #a33532;
+  --color-bad-line: #f0c0be;
+  --color-info: #29243b;         /* neutral information uses plum, not a new hue */
+  --color-info-soft: #ebe8ee;
+  --color-info-ink: #29243b;
 
-  /* Radius */
-  --radius-control: 0.75rem;     /* buttons, inputs, tabs */
-  --radius-card: 1rem;           /* cards, panels, dialogs */
+  /* Radius — restrained */
+  --radius-control: 0.5rem;      /* buttons, inputs, tabs */
+  --radius-card: 0.75rem;        /* cards, panels, dialogs */
 
-  /* Elevation — subtle by design */
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.05);
-  --shadow-raised: 0 4px 6px -2px rgb(16 24 40 / 0.05), 0 12px 24px -4px rgb(16 24 40 / 0.08);
-  --shadow-pop: 0 24px 48px -12px rgb(16 24 40 / 0.22);
+  /* Elevation — borders do the work; shadows stay faint */
+  --shadow-card: 0 1px 0 rgb(41 36 59 / 0.04);
+  --shadow-raised: 0 1px 2px rgb(41 36 59 / 0.06), 0 6px 16px -8px rgb(41 36 59 / 0.12);
+  --shadow-pop: 0 24px 48px -16px rgb(41 36 59 / 0.3);
 }
 
 html,
@@ -71,7 +92,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand-600);
+  outline: 2px solid var(--color-brand-700);
   outline-offset: 2px;
 }
 
@@ -81,7 +102,7 @@ body {
     @apply w-full text-sm;
   }
   .data-table thead {
-    @apply bg-subtle text-left text-[11px] font-semibold tracking-wider text-ink-muted uppercase;
+    @apply bg-subtle text-left text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase;
   }
   .data-table th {
     @apply px-4 py-3 font-semibold whitespace-nowrap;
@@ -93,10 +114,23 @@ body {
     @apply border-t border-line transition-colors;
   }
   .data-table tbody tr:hover {
-    @apply bg-subtle/70;
+    @apply bg-subtle;
   }
 
-  /* Native checkbox / radio in the brand colour */
+  /* Queue number: a small plum "ticket" with a coral stub — the queue's own visual identity */
+  .queue-chip {
+    @apply inline-flex h-7 min-w-[3.75rem] shrink-0 items-center justify-center rounded-[5px] border-l-[3px] border-coral bg-plum px-2 text-xs font-bold tracking-[0.06em] text-ivory tabular-nums;
+  }
+  /* Table number: outlined, so it never competes with queue numbers */
+  .table-chip {
+    @apply inline-grid size-8 shrink-0 place-items-center rounded-[6px] border border-plum/25 bg-surface text-xs font-extrabold text-plum;
+  }
+  /* Icon at the start of a section heading (no filled tile) */
+  .heading-icon {
+    @apply size-[18px] shrink-0 text-coral;
+  }
+
+  /* Native checkbox / radio in the action colour */
   .control-check {
     @apply size-4.5 shrink-0 cursor-pointer rounded accent-brand-700;
   }

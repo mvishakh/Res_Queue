@@ -56,7 +56,7 @@ export function TableCard({ table, canFree, canUndo = true }: { table: DiningTab
   const busy = markAvailable.isPending && markAvailable.variables?.id === table.id
 
   return (
-    <Card className={cx('flex flex-col p-4 transition-shadow hover:shadow-raised', !available && 'border-red-200')}>
+    <Card className={cx('flex flex-col p-4 transition-shadow hover:shadow-raised', !available && 'border-bad-line')}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-lg font-extrabold tracking-tight">{table.table_number}</p>
         {available ? <Badge tone="ok">Available</Badge> : table.current ? <OccupancyTimer party={table.current} /> : <Badge tone="bad">Occupied</Badge>}
@@ -73,7 +73,7 @@ export function TableCard({ table, canFree, canUndo = true }: { table: DiningTab
         {table.current ? (
           <>
             <p className="truncate font-semibold">
-              <span className="text-brand-700">{table.current.queue_number}</span> · {table.current.customer_name}
+              <span className="text-brand-900">{table.current.queue_number}</span> · {table.current.customer_name}
             </p>
             <p className="text-xs text-ink-muted">
               {table.current.party_size} {table.current.party_size === 1 ? 'guest' : 'guests'} · since {formatTime(table.current.allocated_at)}

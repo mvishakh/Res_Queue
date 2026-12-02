@@ -78,7 +78,7 @@ export function RegisterPage() {
                 <Button type="button" variant="secondary" aria-label="More guests" onClick={() => setSize(form.party_size + 1)}><Plus className="size-4" /></Button>
                 <div className="ml-2 hidden gap-1 sm:flex">
                   {[2, 4, 6].map((n) => (
-                    <button key={n} type="button" onClick={() => setSize(n)} className={cx('h-10 min-w-10 rounded-control border px-3 text-sm font-semibold transition-colors', form.party_size === n ? 'border-brand-700 bg-brand-700 text-on-brand' : 'border-line bg-surface hover:border-brand-200 hover:bg-brand-50')}>{n}</button>
+                    <button key={n} type="button" onClick={() => setSize(n)} className={cx('h-10 min-w-10 rounded-control border px-3 text-sm font-semibold transition-colors', form.party_size === n ? 'border-plum bg-plum text-ivory' : 'border-line bg-surface hover:border-plum/30 hover:bg-subtle')}>{n}</button>
                   ))}
                 </div>
               </div>
@@ -86,7 +86,7 @@ export function RegisterPage() {
             <Field label="Notes (optional)">
               <Textarea rows={2} maxLength={500} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="e.g. high chair needed" />
             </Field>
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-brand-100 bg-brand-50/60 p-4 text-sm">
+            <label className="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-subtle p-4 text-sm">
               <input type="checkbox" className="control-check mt-0.5" checked={form.whatsapp_consent} onChange={(e) => setForm({ ...form, whatsapp_consent: e.target.checked })} />
               <span>
                 <span className="font-semibold">Customer agrees to WhatsApp messages</span>
@@ -99,8 +99,8 @@ export function RegisterPage() {
 
         <div className="space-y-4">
           {created && (
-            <Card className="overflow-hidden border-green-200">
-              <div className="flex items-center gap-2 bg-ok px-5 py-3 text-white"><CheckCircle2 className="size-5" aria-hidden /><span className="font-semibold">Registered</span></div>
+            <Card className="overflow-hidden border-ok-line">
+              <div className="flex items-center gap-2 bg-ok-hover px-5 py-3 text-white"><CheckCircle2 className="size-5" aria-hidden /><span className="font-semibold">Registered</span></div>
               <div className="p-5">
               <p className="text-xs font-semibold tracking-wider text-ink-muted uppercase">Queue number</p>
               <p className="mt-1 text-5xl font-extrabold tracking-tight text-accent">{created.queue_number}</p>
@@ -115,8 +115,8 @@ export function RegisterPage() {
             </Card>
           )}
           {duplicate && (
-            <Card className="border-amber-300 bg-warn-soft/40 p-5">
-              <p className="flex items-center gap-2 font-semibold text-amber-800"><AlertTriangle className="size-4.5" aria-hidden /> This number is already in the queue</p>
+            <Card className="border-warn-line bg-warn-soft/40 p-5">
+              <p className="flex items-center gap-2 font-semibold text-warn-ink"><AlertTriangle className="size-4.5" aria-hidden /> This number is already in the queue</p>
               <div className="mt-3 text-sm">
                 <p className="text-3xl font-extrabold tracking-tight text-accent">{duplicate.queue_number}</p>
                 <p className="font-medium">{duplicate.customer.full_name} · {duplicate.party_size} guests</p>

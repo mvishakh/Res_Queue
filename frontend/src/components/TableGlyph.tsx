@@ -8,10 +8,11 @@ import { cx } from './ui'
 export function TableGlyph({ seats, label, occupied, className }: { seats: number; label: string; occupied: boolean; className?: string }) {
   const n = Math.max(1, Math.min(seats, 12))
   const round = n <= 4
-  const tableFill = occupied ? 'fill-[#fde2e2]' : 'fill-[#dcf5e4]'
-  const tableStroke = occupied ? 'stroke-[#f4a3a3]' : 'stroke-[#8fd9a8]'
-  const chair = occupied ? 'fill-[#f8c4c4]' : 'fill-[#b8e9c8]'
-  const text = occupied ? 'fill-[#b42318]' : 'fill-[#067647]'
+  // Status palette only: error tints when occupied, success tints when available
+  const tableFill = occupied ? 'fill-bad-soft' : 'fill-ok-soft'
+  const tableStroke = occupied ? 'stroke-bad-line' : 'stroke-ok-line'
+  const chair = occupied ? 'fill-bad-line' : 'fill-ok-line'
+  const text = occupied ? 'fill-bad-ink' : 'fill-ok-ink'
 
   const chairs: { x: number; y: number; w: number; h: number }[] = []
   let table: ReactNode

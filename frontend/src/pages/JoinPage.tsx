@@ -89,7 +89,7 @@ export function JoinPage() {
       </header>
 
       {result ? (
-        <div className="rounded-card border border-green-200 bg-surface p-7 text-center shadow-raised" role="status">
+        <div className="rounded-card border border-ok-line bg-surface p-7 text-center shadow-raised" role="status">
           <CheckCircle2 className="mx-auto size-10 text-ok" aria-hidden />
           {result.status === 'ASSIGNED' && result.table_number ? (
             <>

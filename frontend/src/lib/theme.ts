@@ -2,8 +2,10 @@ import { useEffect } from 'react'
 import type { Theme } from './types'
 
 /**
- * Runtime theming for the one shared app. Each restaurant's colours, font, favicon and title
- * come from the API and are applied as CSS variables, which Tailwind's colour utilities read.
+ * Runtime theming for the PUBLIC guest pages (QR registration and the digital menu). Each
+ * restaurant's colours, font, favicon and title come from the API and are applied as CSS
+ * variables, which Tailwind's colour utilities read. Staff dashboards never call this: they
+ * always use the fixed platform palette in index.css.
  * Nothing restaurant-specific is compiled into the bundle; index.css holds only the platform
  * defaults, used until (and unless) a restaurant overrides them.
  */
@@ -120,4 +122,18 @@ export function useRestaurantTheme(theme: Theme | undefined, title?: string) {
     applyTheme(theme, title)
     return resetTheme
   }, [theme, title])
+}
+
+/**
+ * Staff dashboards: set the tab title only. Their colours and font are the fixed platform
+ * palette for every restaurant — restaurant branding is never applied there.
+ */
+export function useDocumentTitle(title: string | undefined) {
+  useEffect(() => {
+    if (!title) return
+    document.title = title
+    return () => {
+      document.title = DEFAULT_TITLE
+    }
+  }, [title])
 }

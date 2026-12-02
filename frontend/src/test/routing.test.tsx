@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthValue } from '../auth/AuthContext'
@@ -158,5 +158,30 @@ describe('public digital menu', () => {
     renderAt('/menu/spice-garden', null)
     expect(await screen.findByRole('heading', { name: 'Spice Garden' })).toBeInTheDocument()
     expect(apiMock).toHaveBeenCalledWith('/public/menu/spice-garden', { auth: false })
+  })
+})
+
+describe('staff dashboards use the fixed Smart Queue palette', () => {
+  const BRANDED = {
+    ...DEFAULT_THEME, primary_color: '#65432f', secondary_color: '#c49a55', accent_color: '#c49a55',
+    background_color: '#faf6f0', font_family: 'Lora', logo_url: 'https://cdn.example.test/logo.png',
+  }
+
+  it.each([['/manager', 'OWNER'], ['/waiter', 'WAITER']] as const)('%s ignores restaurant colours and font', async (path, role) => {
+    apiMock.mockImplementation((p: string) =>
+      p === '/branding'
+        ? Promise.resolve({ theme: BRANDED, saved: {}, defaults: DEFAULT_THEME, font_choices: [] })
+        : new Promise(() => {}),
+    )
+    renderAt(path, role)
+    // Branding has loaded (the restaurant logo is shown) …
+    await waitFor(() => expect(document.querySelector('img[src="https://cdn.example.test/logo.png"]')).not.toBeNull())
+    // … but none of its colours or its font reached the dashboard.
+    const root = document.documentElement.style
+    for (const v of ['--rq-primary', '--color-brand-700', '--color-canvas', '--color-ink', '--color-accent', '--font-sans']) {
+      expect(root.getPropertyValue(v)).toBe('')
+    }
+    expect(document.getElementById('restaurant-font')).toBeNull()
+    expect(document.title).toContain('Spice Garden')
   })
 })

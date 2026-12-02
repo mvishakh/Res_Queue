@@ -16,6 +16,8 @@ const COLORS: { key: ColorKey; label: string; hint: string }[] = [
   { key: 'text_color', label: 'Text', hint: 'Body text' },
 ]
 const HEX = /^#[0-9a-fA-F]{6}$/
+/** Dark text used on light primaries — same value as branding_service.DARK_TEXT on the server. */
+const DARK_TEXT = '#29243b'
 
 /** Readable text colour on a background (same rule the server uses for the saved theme). */
 function textOn(hex: string): string {
@@ -28,7 +30,7 @@ function textOn(hex: string): string {
   }
   const l = lum(hex)
   const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-  return contrast(l, 1) >= contrast(l, lum('#1e1b3a')) ? '#ffffff' : '#1e1b3a'
+  return contrast(l, 1) >= contrast(l, lum(DARK_TEXT)) ? '#ffffff' : DARK_TEXT
 }
 
 export function BrandingSettings() {
@@ -82,7 +84,7 @@ function BrandingForm({ settings }: { settings: Settings }) {
           <div className="space-y-5 p-6">
           {error && <ErrorBanner>{error}</ErrorBanner>}
           <p className="text-sm text-ink-muted">
-            Your guests see this on the QR registration page and digital menu, and your staff see it in their dashboards.
+            Your guests see this on the QR registration page and the digital menu. Staff dashboards always use the standard Smart Queue colours.
             Leave a field on its default to use the standard Smart Queue look.
           </p>
 
@@ -174,7 +176,7 @@ function AssetField({ label, hint, accept, url, busy, onFile, onRemove }: {
     <Field label={label} hint={hint}>
       <div className="flex items-center gap-3">
         {url ? <img src={url} alt={`Current ${label.toLowerCase()}`} className="size-12 rounded-lg border border-line bg-white object-contain" /> : <div className="grid size-12 place-items-center rounded-lg border border-dashed border-line text-xs text-ink-muted">None</div>}
-        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-sm font-semibold shadow-card hover:bg-brand-50">
+        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-sm font-semibold hover:bg-subtle">
           <ImageUp className="size-4" aria-hidden /> {busy ? 'Uploading…' : url ? 'Replace' : 'Upload'}
           <input
             type="file" accept={accept} className="sr-only" disabled={busy}

@@ -24,11 +24,11 @@ export function AnalyticsPage() {
       {data && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-            <StatCard tone="brand" icon={UserPlus} label="Customers registered" value={data.registered} hint={`last ${data.days} days`} />
-            <StatCard tone="green" icon={UserCheck} label="Customers served" value={data.served} hint="seated at a table" />
-            <StatCard tone="blue" icon={Timer} label="Average wait" value={data.avg_wait_minutes == null ? '—' : `${Math.round(data.avg_wait_minutes)} min`} hint="arrival → table allocated" />
-            <StatCard tone="orange" icon={UserX} label="Cancelled" value={data.cancelled} hint={`${data.no_shows} no-shows`} />
-            <StatCard tone="pink" icon={Users} label="Median party size" value={data.median_party_size ?? '—'} hint="guests per party" />
+            <StatCard tone="plum" icon={UserPlus} label="Customers registered" value={data.registered} hint={`last ${data.days} days`} />
+            <StatCard tone="teal" icon={UserCheck} label="Customers served" value={data.served} hint="seated at a table" />
+            <StatCard tone="saffron" icon={Timer} label="Average wait" value={data.avg_wait_minutes == null ? '—' : `${Math.round(data.avg_wait_minutes)} min`} hint="arrival → table allocated" />
+            <StatCard tone="coral" icon={UserX} label="Cancelled" value={data.cancelled} hint={`${data.no_shows} no-shows`} />
+            <StatCard tone="ivory" icon={Users} label="Median party size" value={data.median_party_size ?? '—'} hint="guests per party" />
           </div>
 
           <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
@@ -83,12 +83,12 @@ export function AnalyticsPage() {
                       const top = Math.max(1, ...data.table_usage.map((u) => u.allocations))
                       return (
                         <tr key={t.table_number}>
-                          <td><span className="grid size-8 place-items-center rounded-lg bg-ink text-xs font-bold text-white">{t.table_number}</span></td>
+                          <td><span className="table-chip">{t.table_number}</span></td>
                           <td className="text-right">{t.capacity}</td>
                           <td>
                             <div className="flex items-center justify-end gap-3">
-                              <div className="hidden h-2 w-28 overflow-hidden rounded-full bg-brand-50 sm:block" aria-hidden>
-                                <div className="h-full rounded-full bg-brand-600" style={{ width: `${(t.allocations / top) * 100}%` }} />
+                              <div className="hidden h-1.5 w-28 overflow-hidden rounded-full bg-subtle ring-1 ring-line sm:block" aria-hidden>
+                                <div className="h-full rounded-full bg-teal" style={{ width: `${(t.allocations / top) * 100}%` }} />
                               </div>
                               <span className="w-8 text-right font-semibold">{t.allocations}</span>
                             </div>
@@ -155,12 +155,12 @@ function BarChart({ title, points, icon }: { title: string; points: Point[]; ico
                 {points.map((p) => (
                   <div
                     key={p.key}
-                    className="flex h-full flex-1 cursor-default items-end justify-center rounded-lg bg-brand-50/70"
+                    className="flex h-full flex-1 cursor-default items-end justify-center rounded-[4px] bg-subtle"
                     onMouseEnter={() => setHover(p.key)}
                     onMouseLeave={() => setHover(null)}
                   >
                     <div
-                      className={cx('w-full rounded-lg transition-colors', hover === p.key ? 'bg-brand-800' : p.value === max ? 'bg-brand-700' : 'bg-brand-500')}
+                      className={cx('w-full rounded-[4px] transition-colors', hover === p.key ? 'bg-plum' : p.value === max ? 'bg-coral' : 'bg-plum/70')}
                       style={{ height: `${(p.value / max) * 100}%`, minHeight: p.value ? 2 : 0 }}
                     />
                   </div>

@@ -64,5 +64,5 @@ export const routes: RouteObject[] = [
       { path: 'profile', element: <WaiterProfilePage /> },
     ],
   },
-  { path: '*', element: <FullPageMessage title="Page not found"><a href="/" className="text-brand-700 underline">Go to your dashboard</a></FullPageMessage> },
+  { path: '*', element: <FullPageMessage title="Page not found"><a href="/" className="text-brand-900 underline">Go to your dashboard</a></FullPageMessage> },
 ]

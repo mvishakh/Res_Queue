@@ -19,7 +19,7 @@
   - **Waiter Dashboard** — table grid, one-tap *Mark as Available*, allocation updates, profile. Nothing else.
 - **No customer dashboard, login or app.** Customers interact through WhatsApp, the public menu page and — optionally — a one-form **QR self-registration** page.
 - **Built-in QR code per restaurant:** generated automatically when the restaurant is created, downloadable as PNG/SVG, printable, with a stable registration link (`/join/<code>`). Guests scan, enter name, WhatsApp number and party size, and get a queue number straight away.
-- **Multi-tenant SaaS:** one shared app for every restaurant. Each restaurant's name, logo, colours, font, favicon and welcome message are loaded from the database and applied at runtime. Onboarding a restaurant needs no code change or new deployment ([details](docs/MULTI_TENANT_ARCHITECTURE.md)).
+- **Multi-tenant SaaS:** one shared app for every restaurant. Staff dashboards use one fixed Smart Queue palette for every tenant; each restaurant's logo, colours, font, favicon and welcome message brand its public guest pages, loaded from the database at runtime. Onboarding a restaurant needs no code change or new deployment ([details](docs/MULTI_TENANT_ARCHITECTURE.md)).
 - **Automatic allocation** in a PostgreSQL transaction with row locks, partial unique indexes and a capacity trigger.
 - **Exactly two table statuses:** `AVAILABLE`, `OCCUPIED`.
 - **Table occupancy timer:** a live HH:MM:SS on every occupied table, counted from the server-recorded seating time; it stops when the table is marked available and the duration is saved for history.

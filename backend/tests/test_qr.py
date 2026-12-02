@@ -121,7 +121,7 @@ def test_landing_page_info(client, restaurant):
     assert {k: body[k] for k in ("restaurant_name", "accepting", "max_party_size")} == {
         "restaurant_name": restaurant.name, "accepting": True, "max_party_size": 20,
     }
-    assert body["theme"]["primary_color"] == "#6d28d9" and body["theme"]["logo_url"] is None  # platform defaults
+    assert body["theme"]["primary_color"] == "#e76f51" and body["theme"]["logo_url"] is None  # platform defaults
     assert client.get("/api/public/join/no-such-code").status_code == 404
 
 

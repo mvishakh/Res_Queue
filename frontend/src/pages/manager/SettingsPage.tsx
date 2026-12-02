@@ -116,7 +116,7 @@ function TableSettings() {
         <ul className="divide-y divide-line">
           {tables.map((t) => (
             <li key={t.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-subtle/60">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-ink text-xs font-bold text-white">{t.table_number}</span>
+              <span className="table-chip size-9">{t.table_number}</span>
               <span className="flex flex-1 items-center gap-1.5 text-ink-muted"><Sofa className="size-4" aria-hidden /> Seats {t.capacity}</span>
               {t.status === 'AVAILABLE' ? <Badge tone="ok">Available</Badge> : <Badge>{t.current?.queue_number ?? 'In use'}</Badge>}
               <Button size="sm" variant="secondary" onClick={() => { setError(null); setDraft({ id: t.id, table_number: t.table_number, capacity: t.capacity }) }}><Pencil className="size-3.5" /> Edit</Button>
@@ -169,7 +169,7 @@ function StaffSettings() {
         <ul className="divide-y divide-line">
           {staff?.map((s) => (
             <li key={s.membership_id} className="flex flex-wrap items-center gap-3 px-5 py-3.5 text-sm">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800" aria-hidden>{s.full_name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')}</span>
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ivory text-xs font-bold text-plum ring-1 ring-line" aria-hidden>{s.full_name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')}</span>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{s.full_name} {!s.is_active && <Badge tone="bad">Deactivated</Badge>}</p>
                 <p className="text-ink-muted">{s.email}</p>
@@ -263,7 +263,7 @@ function ActivityLog() {
         <ul className="divide-y divide-line text-sm">
           {data.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
-              <span className="size-2 shrink-0 rounded-full bg-brand-600 ring-4 ring-brand-50" aria-hidden />
+              <span className="size-2 shrink-0 rounded-full bg-coral ring-4 ring-brand-50" aria-hidden />
               <span className="w-32 shrink-0 text-xs text-ink-muted tabular-nums">{formatDateTime(a.created_at)}</span>
               <span className="font-semibold first-letter:uppercase">{a.action.replaceAll('_', ' ').toLowerCase()}</span>
               <Badge tone={a.actor_name ? 'brand' : 'neutral'}>{a.actor_name ?? 'System'}</Badge>

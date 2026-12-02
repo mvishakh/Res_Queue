@@ -15,7 +15,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return (
       <FullPageMessage title="No restaurant access">
         This account is not assigned to a restaurant. Ask the restaurant owner to add you as staff.
-        <button className="mt-4 text-brand-700 underline" onClick={() => signOut()}>Sign out</button>
+        <button className="mt-4 text-brand-900 underline" onClick={() => signOut()}>Sign out</button>
       </FullPageMessage>
     )
   if (status === 'error') return <FullPageMessage title="Something went wrong">{error}</FullPageMessage>

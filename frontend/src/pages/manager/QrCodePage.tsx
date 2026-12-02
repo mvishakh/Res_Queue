@@ -81,10 +81,13 @@ export function QrCodePage() {
     if (!w) return toast('Allow pop-ups for this site to print the QR code', 'error')
     const markup = svg.data.replace(/<\?xml[^>]*>\s*/, '')
     const name = escapeHtml(info.data.restaurant_name)
+    const token = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim()
+    const ink = token('--color-ink')
+    const muted = token('--color-ink-muted')
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${name} — Join the waiting list</title>
-<style>body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1e1b3a;text-align:center;margin:48px}
-h1{font-size:32px;margin:0 0 8px}p{font-size:18px;margin:0 0 24px;color:#5f5b7a}
-.qr svg{width:340px;height:340px}.url{font-size:13px;margin-top:16px;word-break:break-all;color:#5f5b7a}</style></head>
+<style>body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:${ink};text-align:center;margin:48px}
+h1{font-size:32px;margin:0 0 8px}p{font-size:18px;margin:0 0 24px;color:${muted}}
+.qr svg{width:340px;height:340px}.url{font-size:13px;margin-top:16px;word-break:break-all;color:${muted}}</style></head>
 <body><h1>${name}</h1><p>Scan to join our waiting list</p><div class="qr">${markup}</div>
 <p style="margin-top:20px">Enter your name, WhatsApp number and party size.<br>We'll send you the menu and tell you when your table is ready.</p>
 <div class="url">${escapeHtml(info.data.join_url)}</div></body></html>`)
@@ -112,10 +115,10 @@ h1{font-size:32px;margin:0 0 8px}p{font-size:18px;margin:0 0 24px;color:#5f5b7a}
       {info.data && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
           <Card className="flex flex-col items-center overflow-hidden">
-            <div className="flex w-full flex-col items-center bg-brand-700 px-6 pt-6 pb-16 text-center text-on-brand">
-              <span className="grid size-10 place-items-center rounded-xl bg-white/20 ring-1 ring-white/25"><QrCode className="size-5" aria-hidden /></span>
+            <div className="flex w-full flex-col items-center bg-plum px-6 pt-6 pb-16 text-center text-ivory">
+              <QrCode className="size-6 text-coral" strokeWidth={2.25} aria-hidden />
               <p className="mt-3 text-lg font-extrabold tracking-tight">{info.data.restaurant_name}</p>
-              <p className="text-sm opacity-90">Scan to join the waiting list</p>
+              <p className="text-sm text-ivory/75">Scan to join the waiting list</p>
             </div>
             <div className="-mt-12 grid aspect-square w-[calc(100%-3rem)] max-w-xs place-items-center rounded-card border border-line bg-white p-4 shadow-raised">
               {previewUrl ? <img src={previewUrl} alt={`QR code for ${info.data.join_url}`} className="w-full" /> : <Spinner label="Generating…" />}

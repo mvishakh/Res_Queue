@@ -65,7 +65,7 @@ export function WaiterAvailabilityPage() {
             <ul className="divide-y divide-line">
               {occupied.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center gap-4 px-5 py-4 sm:flex-nowrap">
-                  <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-bad-soft text-base font-extrabold text-red-800">{t.table_number}</div>
+                  <div className="grid size-12 shrink-0 place-items-center rounded-control border border-bad-line bg-bad-soft text-base font-extrabold text-bad-ink">{t.table_number}</div>
                   <div className="min-w-0 flex-1 text-sm">
                     {t.current ? (
                       <>
@@ -112,7 +112,7 @@ export function WaiterUpdatesPage() {
             <ul className="divide-y divide-line">
               {data.map((a) => (
                 <li key={a.id} className="flex items-center gap-4 px-5 py-3.5 text-sm">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-ink text-sm font-extrabold text-white">{a.table_number}</div>
+                  <div className="table-chip size-11 text-sm">{a.table_number}</div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{a.queue_number} · {a.customer_name} · {a.party_size} guests</p>
                     <p className="text-ink-muted">
@@ -138,7 +138,7 @@ export function WaiterProfilePage() {
       <PageHeader title="Profile" />
       <Card className="max-w-md space-y-4 p-6">
         <div className="flex items-center gap-4">
-          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-700 text-lg font-extrabold text-on-brand" aria-hidden>
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-saffron text-lg font-extrabold text-plum" aria-hidden>
             {(me?.full_name ?? '').split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')}
           </span>
           <div className="min-w-0">

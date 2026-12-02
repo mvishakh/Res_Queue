@@ -84,7 +84,7 @@ export function WaitingListPage() {
                   return (
                     <tr key={e.id}>
                       {showPosition && <td className="tabular-nums text-ink-muted">{i + 1}</td>}
-                      <td><span className="inline-grid h-7 min-w-14 place-items-center rounded-lg bg-brand-50 px-2 text-xs font-bold text-brand-800">{e.queue_number}</span></td>
+                      <td><span className="queue-chip">{e.queue_number}</span></td>
                       <td>
                         <p className="font-semibold">
                           {e.customer.full_name}
@@ -99,7 +99,7 @@ export function WaitingListPage() {
                       <td>
                         <div className="flex items-center gap-1.5">
                           <QueueStatusBadge status={e.status} />
-                          {e.allocation && e.status === 'ASSIGNED' && <span className="rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-bold text-white">{e.allocation.table_number}</span>}
+                          {e.allocation && e.status === 'ASSIGNED' && <span className="rounded-[4px] border border-plum/25 px-1.5 py-0.5 text-[11px] font-extrabold text-plum">{e.allocation.table_number}</span>}
                         </div>
                       </td>
                       <td>{lastMsg ? <MessageStatusBadge status={lastMsg.status} title={lastMsg.last_error} /> : '—'}</td>

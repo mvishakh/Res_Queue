@@ -14,18 +14,18 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success'
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-brand-700 text-on-brand shadow-sm hover:bg-brand-800 active:bg-brand-900 disabled:bg-brand-300 disabled:shadow-none',
-  secondary: 'bg-surface text-ink border border-line shadow-sm hover:border-brand-200 hover:bg-brand-50 disabled:text-ink-muted disabled:shadow-none',
-  danger: 'bg-surface text-bad border border-bad-soft shadow-sm hover:bg-bad-soft/60 disabled:opacity-60',
-  ghost: 'text-ink-muted hover:bg-brand-50 hover:text-ink disabled:opacity-50',
-  success: 'bg-ok text-white shadow-sm hover:bg-green-700 active:bg-green-800 disabled:bg-green-300 disabled:shadow-none',
+  primary: 'bg-brand-700 text-on-brand hover:bg-brand-600 active:bg-brand-800 disabled:opacity-50',
+  secondary: 'bg-surface text-ink border border-plum/20 hover:border-plum/45 hover:bg-subtle disabled:text-ink-muted',
+  danger: 'bg-surface text-bad-ink border border-bad-line hover:bg-bad-soft disabled:opacity-60',
+  ghost: 'text-ink-muted hover:bg-subtle hover:text-ink disabled:opacity-50',
+  success: 'bg-ok-hover text-white hover:bg-ok-ink disabled:opacity-50',
 }
 const SIZES = { sm: 'h-8 gap-1.5 px-3 text-[13px]', md: 'h-10 gap-2 px-4 text-sm', lg: 'h-12 gap-2 px-5 text-base' }
 
 /** Class string for links styled as buttons (keeps one button look across the app). */
 export const buttonClass = (variant: Variant = 'primary', size: keyof typeof SIZES = 'md', className?: string) =>
   cx(
-    'inline-flex items-center justify-center rounded-control font-semibold whitespace-nowrap transition-all duration-150 disabled:cursor-not-allowed',
+    'inline-flex items-center justify-center rounded-control font-semibold whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed',
     VARIANTS[variant],
     SIZES[size],
     className,
@@ -60,16 +60,12 @@ export function CardHeader({ title, description, icon: Icon, actions, className 
   title: ReactNode; description?: ReactNode; icon?: LucideIcon; actions?: ReactNode; className?: string
 }) {
   return (
-    <div className={cx('flex items-center justify-between gap-3 border-b border-line px-5 py-4', className)}>
+    <div className={cx('flex items-center justify-between gap-3 border-b border-line px-5 py-3.5', className)}>
       <div className="flex min-w-0 items-center gap-3">
-        {Icon && (
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-white">
-            <Icon className="size-4.5" aria-hidden />
-          </span>
-        )}
+        {Icon && <Icon className="heading-icon" strokeWidth={2.25} aria-hidden />}
         <div className="min-w-0">
-          <h2 className="truncate text-[15px] font-bold tracking-tight">{title}</h2>
-          {description && <p className="mt-0.5 text-xs text-ink-muted">{description}</p>}
+          <h2 className="truncate text-[15px] font-bold tracking-[-0.01em]">{title}</h2>
+          {description && <p className="mt-1 text-xs leading-relaxed text-ink-muted">{description}</p>}
         </div>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
@@ -79,10 +75,11 @@ export function CardHeader({ title, description, icon: Icon, actions, className 
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[26px] leading-tight font-extrabold tracking-tight sm:text-[28px]">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm text-ink-muted">{description}</p>}
+        <span className="mb-3 block h-[3px] w-7 rounded-full bg-coral" aria-hidden />
+        <h1 className="text-[28px] leading-[1.1] font-extrabold tracking-[-0.025em] sm:text-[32px]">{title}</h1>
+        {description && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -98,13 +95,13 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-semibold text-ink">{label}</span>
       {children}
-      {error ? <span className="mt-1.5 block text-xs font-medium text-bad">{error}</span> : hint && <span className="mt-1.5 block text-xs text-ink-muted">{hint}</span>}
+      {error ? <span className="mt-1.5 block text-xs font-medium text-bad-ink">{error}</span> : hint && <span className="mt-1.5 block text-xs text-ink-muted">{hint}</span>}
     </label>
   )
 }
 
 const inputClass =
-  'w-full rounded-control border border-line bg-surface px-3.5 py-2.5 text-sm text-ink shadow-[0_1px_2px_rgb(16_24_40/0.04)] outline-none transition-colors placeholder:text-ink-muted/60 hover:border-brand-200 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 disabled:bg-subtle disabled:text-ink-muted'
+  'w-full rounded-control border border-line bg-surface px-3.5 py-2.5 text-sm text-ink shadow-[0_1px_0_rgb(41_36_59/0.03)] outline-none transition-colors placeholder:text-ink-muted/60 hover:border-plum/30 focus:border-brand-700 focus:ring-2 focus:ring-brand-200 disabled:bg-subtle disabled:text-ink-muted'
 
 export const Input = ({ className, ...p }: ComponentProps<'input'>) => <input className={cx(inputClass, className)} {...p} />
 export const Textarea = ({ className, ...p }: ComponentProps<'textarea'>) => <textarea className={cx(inputClass, 'resize-y', className)} {...p} />
@@ -200,7 +197,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, className }: {
             onClick={() => onChange(t.key)}
             className={cx(
               '-mb-px border-b-2 px-3.5 py-2.5 text-sm font-semibold transition-colors',
-              value === t.key ? 'border-brand-700 text-brand-800' : 'border-transparent text-ink-muted hover:border-line hover:text-ink',
+              value === t.key ? 'border-coral text-ink' : 'border-transparent text-ink-muted hover:border-line hover:text-ink',
             )}
           >
             {t.label}
@@ -216,7 +213,7 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   options: { key: T; label: ReactNode }[]; value: T; onChange: (key: T) => void; label?: string
 }) {
   return (
-    <div className="inline-flex max-w-full overflow-x-auto rounded-control border border-line bg-surface p-1 shadow-card" role="tablist" aria-label={label}>
+    <div className="inline-flex max-w-full overflow-x-auto rounded-control border border-line bg-surface p-1" role="tablist" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.key}
@@ -224,8 +221,8 @@ export function Segmented<T extends string | number>({ options, value, onChange,
           aria-selected={value === o.key}
           onClick={() => onChange(o.key)}
           className={cx(
-            'rounded-[0.55rem] px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors',
-            value === o.key ? 'bg-brand-700 text-on-brand shadow-sm' : 'text-ink-muted hover:bg-brand-50 hover:text-ink',
+            'rounded-[0.35rem] px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors',
+            value === o.key ? 'bg-plum text-ivory' : 'text-ink-muted hover:bg-subtle hover:text-ink',
           )}
         >
           {o.label}
@@ -262,7 +259,7 @@ export function EmptyState({ title, children, icon: Icon }: { title: string; chi
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
       {Icon && (
-        <span className="mb-3 grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+        <span className="mb-3 grid size-11 place-items-center rounded-card border border-line bg-subtle text-coral">
           <Icon className="size-5.5" aria-hidden />
         </span>
       )}
@@ -273,17 +270,17 @@ export function EmptyState({ title, children, icon: Icon }: { title: string; chi
 }
 
 export function ErrorBanner({ children }: { children: ReactNode }) {
-  return <div className="rounded-control border border-bad-soft bg-bad-soft/50 px-4 py-3 text-sm font-medium text-red-800" role="alert">{children}</div>
+  return <div className="rounded-control border border-bad-line bg-bad-soft px-4 py-3 text-sm font-medium text-bad-ink" role="alert">{children}</div>
 }
 
 type Tone = 'neutral' | 'brand' | 'ok' | 'warn' | 'bad' | 'info'
-const TONES: Record<Tone, { pill: string; dot: string }> = {
-  neutral: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400' },
-  brand: { pill: 'bg-brand-100 text-brand-800', dot: 'bg-brand-600' },
-  ok: { pill: 'bg-ok-soft text-green-800', dot: 'bg-ok' },
-  warn: { pill: 'bg-warn-soft text-amber-800', dot: 'bg-warn' },
-  bad: { pill: 'bg-bad-soft text-red-800', dot: 'bg-bad' },
-  info: { pill: 'bg-info-soft text-blue-800', dot: 'bg-info' },
+const TONES: Record<Tone, { pill: string; dot: string; ring: string }> = {
+  neutral: { pill: 'bg-subtle text-ink-muted', dot: 'bg-ink-muted', ring: 'ring-subtle' },
+  brand: { pill: 'bg-brand-50 text-brand-900', dot: 'bg-coral', ring: 'ring-brand-100' },
+  ok: { pill: 'bg-ok-soft text-ok-ink', dot: 'bg-ok', ring: 'ring-ok-soft' },
+  warn: { pill: 'bg-warn-soft text-warn-ink', dot: 'bg-warn', ring: 'ring-warn-soft' },
+  bad: { pill: 'bg-bad-soft text-bad-ink', dot: 'bg-bad', ring: 'ring-bad-soft' },
+  info: { pill: 'bg-info-soft text-info-ink', dot: 'bg-info', ring: 'ring-info-soft' },
 }
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
@@ -299,16 +296,16 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
 export function StatusDot({ tone, children }: { tone: Tone; children?: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
-      <span className={cx('size-2 rounded-full ring-4', TONES[tone].dot, tone === 'ok' ? 'ring-ok-soft' : tone === 'bad' ? 'ring-bad-soft' : 'ring-slate-100')} aria-hidden />
+      <span className={cx('size-2 rounded-full ring-4', TONES[tone].dot, TONES[tone].ring)} aria-hidden />
       {children}
     </span>
   )
 }
 
 const QUEUE_TONES: Record<QueueStatus, Tone> = {
-  WAITING: 'brand',
-  ASSIGNED: 'ok',
-  COMPLETED: 'neutral',
+  WAITING: 'warn',
+  ASSIGNED: 'info',
+  COMPLETED: 'ok',
   CANCELLED: 'bad',
 }
 export const QueueStatusBadge = ({ status }: { status: QueueStatus }) => (
@@ -357,12 +354,12 @@ export function Modal({ open, title, onClose, children, footer }: { open: boolea
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-surface shadow-pop outline-none sm:max-w-lg sm:rounded-card"
+        className="max-h-[90vh] w-full overflow-y-auto rounded-t-card bg-surface shadow-pop outline-none sm:max-w-lg sm:rounded-card"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <h2 className="text-base font-bold tracking-tight">{title}</h2>
-          <button onClick={onClose} className="grid size-8 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-brand-50 hover:text-ink" aria-label="Close"><X className="size-4.5" /></button>
+          <button onClick={onClose} className="grid size-8 place-items-center rounded-control text-ink-muted transition-colors hover:bg-subtle hover:text-ink" aria-label="Close"><X className="size-4.5" /></button>
         </div>
         <div className="px-6 py-5">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-line bg-subtle/60 px-6 py-3.5">{footer}</div>}
@@ -399,47 +396,53 @@ export function ConfirmDialog({
 // Statistics
 // ---------------------------------------------------------------------------
 
-export type StatTone = 'brand' | 'blue' | 'orange' | 'green' | 'pink'
-const STAT_TONES: Record<StatTone, string> = {
-  brand: 'bg-brand-700 text-on-brand',
-  blue: 'bg-[#1f6feb] text-white',
-  orange: 'bg-[#ea580c] text-white',
-  green: 'bg-[#15a34a] text-white',
-  pink: 'bg-[#db2777] text-white',
+/** Stat card colours — only palette colours, each with a fixed meaning. */
+/**
+ * Stat card treatments. Each figure gets its own colour so a row of cards reads as a
+ * deliberate set rather than four copies of one style. Text contrast is AA on every tone.
+ */
+export type StatTone = 'plum' | 'teal' | 'saffron' | 'ivory' | 'coral'
+const STAT_TONES: Record<StatTone, { card: string; muted: string; icon: string; accent: string }> = {
+  plum: { card: 'bg-plum text-ivory', muted: 'text-ivory/70', icon: 'text-coral', accent: 'bg-coral' },
+  teal: { card: 'bg-ok-hover text-white', muted: 'text-white/80', icon: 'text-white', accent: 'bg-saffron' },
+  saffron: { card: 'bg-saffron text-plum', muted: 'text-plum/75', icon: 'text-plum', accent: 'bg-plum' },
+  ivory: { card: 'border border-line border-t-[3px] border-t-coral bg-subtle text-plum', muted: 'text-ink-muted', icon: 'text-coral', accent: 'bg-coral' },
+  coral: { card: 'bg-coral text-plum', muted: 'text-plum/75', icon: 'text-plum', accent: 'bg-plum' },
 }
 
 /**
- * Key figure. With `tone` it renders as a vivid colour block (used for headline numbers);
- * without, as a quiet white card. `tone="ok"`/`"bad"` keep their earlier meaning (coloured value).
+ * Key figure. With `tone` it renders in one of the palette treatments above; without, as a
+ * quiet white card. `tone="ok"`/`"bad"` keep their earlier meaning (coloured value).
  */
 export function StatCard({ label, value, hint, tone, icon: Icon }: {
   label: string; value: ReactNode; hint?: string; tone?: StatTone | 'ok' | 'bad'; icon?: LucideIcon
 }) {
   if (tone && tone !== 'ok' && tone !== 'bad') {
+    const t = STAT_TONES[tone]
     return (
-      <div className={cx('relative overflow-hidden rounded-card p-5 shadow-raised', STAT_TONES[tone])}>
-        {/* soft decorative circles */}
-        <span className="pointer-events-none absolute -top-10 -right-8 size-32 rounded-full bg-white/10" aria-hidden />
-        <span className="pointer-events-none absolute -right-2 -bottom-14 size-28 rounded-full bg-white/5" aria-hidden />
-        {Icon && (
-          <span className="relative mb-5 grid size-10 place-items-center rounded-xl bg-white/20 ring-1 ring-white/25">
-            <Icon className="size-5" aria-hidden />
-          </span>
+      <div className={cx('flex flex-col rounded-card p-5 shadow-card', t.card)}>
+        <div className="flex items-start justify-between gap-3">
+          <p className={cx('text-[11px] font-bold tracking-[0.1em] uppercase', t.muted)}>{label}</p>
+          {Icon && <Icon className={cx('size-[18px] shrink-0', t.icon)} strokeWidth={2.25} aria-hidden />}
+        </div>
+        <p className="mt-5 text-[40px] leading-none font-extrabold tracking-[-0.035em] tabular-nums">{value}</p>
+        {hint && (
+          <p className={cx('mt-4 flex items-center gap-2 text-xs font-medium', t.muted)}>
+            <span className={cx('h-[3px] w-4 shrink-0 rounded-full', t.accent)} aria-hidden />
+            {hint}
+          </p>
         )}
-        <p className="relative text-sm font-medium opacity-90">{label}</p>
-        <p className="relative mt-1 text-3xl font-extrabold tracking-tight tabular-nums">{value}</p>
-        {hint && <p className="relative mt-1 text-xs opacity-80">{hint}</p>}
       </div>
     )
   }
   return (
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-medium text-ink-muted">{label}</p>
-        {Icon && <Icon className="size-4.5 text-ink-muted" aria-hidden />}
+        <p className="text-[11px] font-bold tracking-[0.1em] text-ink-muted uppercase">{label}</p>
+        {Icon && <Icon className="size-[18px] text-coral" aria-hidden />}
       </div>
-      <p className={cx('mt-2 text-3xl font-extrabold tracking-tight tabular-nums', tone === 'ok' && 'text-ok', tone === 'bad' && 'text-bad')}>{value}</p>
-      {hint && <p className="mt-1 text-xs text-ink-muted">{hint}</p>}
+      <p className={cx('mt-4 text-[34px] leading-none font-extrabold tracking-[-0.03em] tabular-nums', tone === 'ok' && 'text-ok-ink', tone === 'bad' && 'text-bad-ink')}>{value}</p>
+      {hint && <p className="mt-3 text-xs text-ink-muted">{hint}</p>}
     </Card>
   )
 }

@@ -37,7 +37,30 @@ Guest page / dashboard ──GET (public join | public menu | /api/branding)─�
   - [`theme.ts`](../frontend/src/lib/theme.ts) overrides `--color-brand-*` (derived from the primary colour), `--color-canvas`, `--color-ink`, `--color-accent`, `--color-secondary`, `--color-on-brand` and `--font-sans` at runtime.
   - Only values that differ from the defaults are overridden, so an unbranded restaurant looks exactly like the standard theme.
   - The theme is removed when the page unmounts, so it never carries over to another restaurant.
-- **Where it applies:** QR registration and confirmation, the digital menu, the Queue Manager Dashboard and the Waiter Dashboard (sidebar or header logo, colours, font, favicon, tab title). The login page stays platform-branded, because no restaurant is known before sign-in.
+- **Where it applies:** only the public guest pages: QR registration and confirmation, and the digital menu (logo, colours, font, favicon, tab title, welcome message).
+- **Where it never applies:** the Queue Manager Dashboard, the Waiter Dashboard and the login page always use the fixed Smart Queue palette (see [Staff colour system](#staff-colour-system)). In the dashboards the restaurant contributes only its name and logo.
+
+## Staff colour system
+
+Every tenant's staff dashboards look identical: one product identity, defined once in [`index.css`](../frontend/src/index.css) and consumed through shared components in [`ui.tsx`](../frontend/src/components/ui.tsx). Pages never use raw colour values.
+
+| Token | Value | Used for |
+|---|---|---|
+| Deep Plum (`plum`, `ink`, `sidebar`) | `#29243B` | Sidebar, primary text, "Customers waiting" card, queue-number tickets, selected filters |
+| Coral (`coral`, `brand-700`) | `#E76F51` | Primary actions, active navigation accent, section-heading icons, highlighted chart bar |
+| Saffron (`saffron`, `warn`) | `#E9A23B` | Waiting / pending status, occupancy timer, "Seated today" card |
+| Teal (`teal`, `ok`) | `#278C79` | Available tables, completed / delivered status, success actions, "Available tables" card |
+| Warm Ivory (`ivory`, `canvas`) | `#F5F0E7` | Main background, "Registered today" card |
+| White (`surface`) | `#FFFFFF` | Cards, inputs, dialogs |
+| Secondary text (`ink-muted`) | `#777183` | Descriptions, labels, table headers |
+| Border (`line`) | `#E5DED4` | Borders and dividers |
+| Error (`bad`) | `#D9534F` | Occupied tables, failed notifications, destructive actions |
+
+**Readability rules:** white text on coral is only 3.1:1, so coral surfaces carry deep plum text (4.8:1). Success buttons and the teal card use a deeper teal (`ok-hover`, `#1F7566`) so white text stays above 4.5:1. Small coral or red text uses the darker shades (`brand-900`, `bad-ink`). Each status colour also has a soft fill, a text shade and a border tint of the same hue (`ok-soft`, `ok-ink`, `ok-line`, …).
+
+**Signature elements:** queue numbers are plum "tickets" with a coral stub (`.queue-chip`), table numbers are outlined chips (`.table-chip`), page titles carry a short coral rule, and the Smart Queue logo (`ProductMark`) is the product brand in the navigation. The restaurant appears there only as the workspace name. `routing.test.tsx` checks that a restaurant with custom branding leaves both dashboards' colours and font unchanged.
+
+Unbranded guest pages use the same palette: the server's branding defaults (`branding_service.DEFAULTS`) match these values.
 
 ## Tenant isolation, in layers
 

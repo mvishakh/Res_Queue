@@ -83,7 +83,7 @@ export function MenuPage() {
       {error && <ErrorBanner>{errorMessage(error)}</ErrorBanner>}
       {menu && (
         <Card className="mb-6 flex flex-wrap items-center gap-3 p-4 text-sm">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-white"><Link2 className="size-4.5" aria-hidden /></span>
+          <Link2 className="heading-icon" strokeWidth={2.25} aria-hidden />
           <span className="font-bold">Public menu link</span>
           <code className="min-w-0 flex-1 truncate rounded-lg border border-line bg-subtle px-3 py-1.5 text-[13px]">{menu.menu_url}</code>
           {!menu.menu_published && <Badge tone="warn">Unpublished — enable in Settings</Badge>}
@@ -97,13 +97,13 @@ export function MenuPage() {
         {menu?.categories.map((c) => (
           <Card key={c.id} className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-5 py-4">
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink text-white"><UtensilsCrossed className="size-4.5" aria-hidden /></span>
+              <UtensilsCrossed className="heading-icon" strokeWidth={2.25} aria-hidden />
               <div className="min-w-0">
                 <h2 className="text-[15px] font-bold tracking-tight">{c.name}</h2>
                 {c.description && <p className="truncate text-xs text-ink-muted">{c.description}</p>}
               </div>
               {!c.is_active && <Badge>Hidden</Badge>}
-              <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-ink-muted">{c.items.length} items</span>
+              <span className="text-xs font-semibold text-ink-muted">· {c.items.length} items</span>
               <div className="ml-auto flex gap-1">
                 <Button size="sm" variant="ghost" onClick={() => { setFormError(null); setCatDraft({ id: c.id, name: c.name, description: c.description ?? '' }) }} aria-label={`Rename ${c.name}`}><Pencil className="size-3.5" /></Button>
                 <Button size="sm" variant="ghost" onClick={() => setDeleting({ kind: 'category', id: c.id, name: c.name })} aria-label={`Delete ${c.name}`}><Trash2 className="size-3.5" /></Button>
@@ -122,7 +122,7 @@ export function MenuPage() {
                       </p>
                       {i.description && <p className="truncate text-sm text-ink-muted">{i.description}</p>}
                     </div>
-                    <span className="rounded-lg bg-brand-50 px-2.5 py-1 text-sm font-bold text-brand-800 tabular-nums">{formatPrice(i.price, currency)}</span>
+                    <span className="text-[15px] font-extrabold tracking-[-0.01em] tabular-nums">{formatPrice(i.price, currency)}</span>
                     <Toggle checked={i.is_available} onChange={() => toggleAvailable.mutate(i)} label={<span className="text-xs font-medium text-ink-muted">Available</span>} />
                     <Button size="sm" variant="ghost" onClick={() => openItem(c, i)} aria-label={`Edit ${i.name}`}><Pencil className="size-3.5" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => setDeleting({ kind: 'item', id: i.id, name: i.name })} aria-label={`Delete ${i.name}`}><Trash2 className="size-3.5" /></Button>
@@ -167,7 +167,7 @@ export function MenuPage() {
               </Select>
             </Field>
             <Field label="Photo (optional)" hint="JPEG, PNG or WebP, up to 5 MB">
-              <Input type="file" accept="image/jpeg,image/png,image/webp" className="file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-800" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />
+              <Input type="file" accept="image/jpeg,image/png,image/webp" className="file:mr-3 file:rounded-[6px] file:border-0 file:bg-plum file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-ivory" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} />
             </Field>
             <Toggle checked={itemDraft.is_available} onChange={(v) => setItemDraft({ ...itemDraft, is_available: v })} label="Available today" />
             <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setItemDraft(null)}>Cancel</Button><Button type="submit" loading={saveItem.isPending}>Save item</Button></div>
@@ -195,9 +195,9 @@ export function DietDot({ type }: { type: DietaryType }) {
     <span
       title={veg ? 'Vegetarian' : 'Non-vegetarian'}
       aria-label={veg ? 'Vegetarian' : 'Non-vegetarian'}
-      className={`inline-grid size-3.5 shrink-0 place-items-center rounded-[3px] border-[1.5px] ${veg ? 'border-green-700' : 'border-red-700'}`}
+      className={`inline-grid size-3.5 shrink-0 place-items-center rounded-[3px] border-[1.5px] ${veg ? 'border-ok' : 'border-bad'}`}
     >
-      <span className={`size-1.5 rounded-full ${veg ? 'bg-green-700' : 'bg-red-700'}`} />
+      <span className={`size-1.5 rounded-full ${veg ? 'bg-ok' : 'bg-bad'}`} />
     </span>
   )
 }

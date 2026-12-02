@@ -74,7 +74,7 @@ export function AllocationsPage() {
                 {data.map((a) => (
                   <tr key={a.id}>
                     <td className="tabular-nums">{formatDateTime(a.allocated_at)}</td>
-                    <td><span className="inline-flex items-center gap-2"><span className="grid size-8 place-items-center rounded-lg bg-ink text-xs font-bold text-white">{a.table_number}</span><span className="text-xs text-ink-muted">{a.table_capacity} seats</span></span></td>
+                    <td><span className="inline-flex items-center gap-2"><span className="table-chip">{a.table_number}</span><span className="text-xs text-ink-muted">{a.table_capacity} seats</span></span></td>
                     <td><span className="font-semibold">{a.customer_name}</span><span className="block text-xs text-ink-muted">{a.queue_number}</span></td>
                     <td className="text-right tabular-nums">{a.party_size}</td>
                     <td>{a.allocation_type === 'AUTOMATIC' ? <Badge tone="info">Automatic</Badge> : <Badge tone="warn">Manual override</Badge>}</td>

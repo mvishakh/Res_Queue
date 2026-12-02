@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Armchair, ArrowRight, CalendarCheck, ClipboardList, History, MessageCircle, UserPlus, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { useToast } from '../../components/Toast'
-import { Button, buttonClass, Card, CardHeader, EmptyState, ErrorBanner, MessageStatusBadge, PageHeader, QueueStatusBadge, Spinner, StatCard } from '../../components/ui'
+import { Button, buttonClass, Card, CardHeader, cx, EmptyState, ErrorBanner, MessageStatusBadge, PageHeader, QueueStatusBadge, Spinner, StatCard } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { formatTime } from '../../lib/format'
 import { useNotifications, useOverview } from '../../lib/queries'
@@ -23,10 +23,10 @@ export function DashboardPage() {
         <div className="space-y-6">
           {data.failed_notifications > 0 && <FailedMessages />}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <StatCard tone="brand" icon={Users} label="Customers waiting" value={data.waiting_customers} hint="in the queue now" />
-            <StatCard tone="green" icon={Armchair} label="Available tables" value={data.available_tables} hint={`of ${data.total_tables} tables`} />
-            <StatCard tone="blue" icon={CalendarCheck} label="Seated today" value={data.allocated_today} hint="automatic and manual allocations" />
-            <StatCard tone="orange" icon={UserPlus} label="Registered today" value={data.registered_today} hint="staff and QR sign-ups" />
+            <StatCard tone="plum" icon={Users} label="Customers waiting" value={data.waiting_customers} hint="in the queue now" />
+            <StatCard tone="teal" icon={Armchair} label="Available tables" value={data.available_tables} hint={`of ${data.total_tables} tables`} />
+            <StatCard tone="saffron" icon={CalendarCheck} label="Seated today" value={data.allocated_today} hint="automatic and manual allocations" />
+            <StatCard tone="ivory" icon={UserPlus} label="Registered today" value={data.registered_today} hint="staff and QR sign-ups" />
           </div>
 
           <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
@@ -35,8 +35,8 @@ export function DashboardPage() {
               {data.recent_registrations.length === 0 ? <EmptyState title="No registrations yet" /> : (
                 <ul className="divide-y divide-line">
                   {data.recent_registrations.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 px-5 py-3 text-sm">
-                      <span className="grid h-8 w-14 shrink-0 place-items-center rounded-lg bg-brand-50 text-xs font-bold text-brand-800">{r.queue_number}</span>
+                    <li key={r.id} className="flex items-center gap-3.5 px-5 py-3 text-sm">
+                      <span className="queue-chip">{r.queue_number}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{r.customer_name}</span>
                         <span className="text-xs text-ink-muted">{r.party_size} guests · {formatTime(r.arrived_at)}</span>
@@ -52,8 +52,8 @@ export function DashboardPage() {
               {data.recent_allocations.length === 0 ? <EmptyState title="No allocations yet" /> : (
                 <ul className="divide-y divide-line">
                   {data.recent_allocations.map((a) => (
-                    <li key={a.id} className="flex items-center gap-3 px-5 py-3 text-sm">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ink text-xs font-bold text-white">{a.table_number}</span>
+                    <li key={a.id} className="flex items-center gap-3.5 px-5 py-3 text-sm">
+                      <span className="table-chip">{a.table_number}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{a.customer_name}</span>
                         <span className="text-xs text-ink-muted">{a.queue_number} · {a.party_size} guests · {formatTime(a.allocated_at)}</span>
@@ -69,8 +69,8 @@ export function DashboardPage() {
               {data.recent_messages.length === 0 ? <EmptyState title="No messages yet" /> : (
                 <ul className="divide-y divide-line">
                   {data.recent_messages.map((m) => (
-                    <li key={m.id} className="flex items-center gap-3 px-5 py-3 text-sm">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ok-soft text-green-700"><MessageCircle className="size-4" aria-hidden /></span>
+                    <li key={m.id} className="flex items-center gap-3.5 px-5 py-3 text-sm">
+                      <MessageCircle className={cx('size-[18px] shrink-0', m.status === 'FAILED' ? 'text-bad' : m.status === 'PENDING' ? 'text-saffron' : 'text-teal')} strokeWidth={2.25} aria-hidden />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{m.message_type === 'MENU' ? 'Menu' : 'Table ready'} → {m.customer_name}</span>
                         <span className="text-xs text-ink-muted">{m.queue_number && `${m.queue_number} · `}{formatTime(m.created_at)}</span>
@@ -93,7 +93,7 @@ function SectionTitle({ title, to, icon }: { title: string; to?: string; icon: t
     <CardHeader
       title={title}
       icon={icon}
-      actions={to && <Link to={to} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50">View all <ArrowRight className="size-3.5" aria-hidden /></Link>}
+      actions={to && <Link to={to} className="group inline-flex items-center gap-1 rounded-control px-2 py-1 text-xs font-bold text-ink hover:bg-subtle">View all <ArrowRight className="size-3.5 text-coral transition-transform group-hover:translate-x-0.5" aria-hidden /></Link>}
     />
   )
 }
@@ -114,9 +114,9 @@ function FailedMessages() {
   })
   if (!data?.length) return null
   return (
-    <Card className="overflow-hidden border-bad-soft">
-      <div className="flex items-center gap-3 border-b border-bad-soft bg-bad-soft/50 px-5 py-3.5 text-red-800">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-bad text-white"><AlertTriangle className="size-4" aria-hidden /></span>
+    <Card className="overflow-hidden border-bad-line">
+      <div className="flex items-center gap-3 border-b border-bad-line bg-bad-soft px-5 py-3.5 text-bad-ink">
+        <AlertTriangle className="size-[18px] shrink-0 text-bad" strokeWidth={2.25} aria-hidden />
         <p className="text-sm font-semibold">WhatsApp messages could not be delivered — please inform these customers in person</p>
       </div>
       <ul className="divide-y divide-line">

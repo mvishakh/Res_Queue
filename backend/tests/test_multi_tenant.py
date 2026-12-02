@@ -69,7 +69,7 @@ def test_owner_branding_applies_only_to_their_restaurant(client, restaurant, own
 
 def test_light_primary_gets_dark_button_text(client, owner):
     client.put("/api/branding", json={"primary_color": "#ffd54f"}, headers=auth(owner))
-    assert client.get("/api/branding", headers=auth(owner)).json()["theme"]["on_primary_color"] == "#1e1b3a"
+    assert client.get("/api/branding", headers=auth(owner)).json()["theme"]["on_primary_color"] == "#29243b"
 
 
 def test_branding_validation(client, owner):

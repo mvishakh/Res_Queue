@@ -35,7 +35,7 @@ export function CustomersPage() {
                   <tr key={c.id} className="cursor-pointer" onClick={() => setSelected(c.id)}>
                     <td>
                       <span className="flex items-center gap-3">
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold text-brand-800" aria-hidden>{c.full_name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')}</span>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ivory text-xs font-bold text-plum ring-1 ring-line" aria-hidden>{c.full_name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')}</span>
                         <span className="font-semibold">{c.full_name}</span>
                       </span>
                     </td>

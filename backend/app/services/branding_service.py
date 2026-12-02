@@ -17,15 +17,16 @@ from app.schemas.branding import FONT_CHOICES, BrandingIn, BrandingSettingsOut, 
 from app.services import supabase_admin
 from app.services.common import log_activity
 
+# Must match the platform palette in frontend/src/index.css (unbranded guest pages look like the app).
 DEFAULTS = {
-    "primary_color": "#6d28d9",
-    "secondary_color": "#4c1d95",
-    "accent_color": "#6d28d9",
-    "background_color": "#f7f6fb",
-    "text_color": "#1e1b3a",
+    "primary_color": "#e76f51",
+    "secondary_color": "#29243b",
+    "accent_color": "#e76f51",
+    "background_color": "#f5f0e7",
+    "text_color": "#29243b",
     "font_family": "Plus Jakarta Sans",  # loaded by the frontend's index.html
 }
-DARK_TEXT, LIGHT_TEXT = "#1e1b3a", "#ffffff"
+DARK_TEXT, LIGHT_TEXT = "#29243b", "#ffffff"
 MIN_TEXT_CONTRAST = 4.5  # WCAG AA for body text
 
 # content type -> (file extension, magic-byte prefixes)
