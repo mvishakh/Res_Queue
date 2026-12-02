@@ -13,7 +13,10 @@ vi.mock('../lib/api', async (importOriginal) => ({
   api: (path: string, opts?: unknown) => apiMock(path, opts),
 }))
 const signupMock = vi.fn()
-vi.mock('../lib/metaSignup', () => ({ runEmbeddedSignup: (...args: unknown[]) => signupMock(...args) }))
+vi.mock('../lib/metaSignup', () => ({
+  preloadSdk: () => Promise.resolve(true),
+  startEmbeddedSignup: (...args: unknown[]) => ({ result: signupMock(...args), cancel: vi.fn() }),
+}))
 
 const BASE: WhatsAppConfig = {
   is_enabled: true, phone_number_id: null, menu_template_name: 'smartqueue_menu_link', table_ready_template_name: 'smartqueue_table_ready',

@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link2, MessageCircle, Plug, Unplug } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useToast } from '../../components/Toast'
 import { Badge, Button, Card, CardHeader, ConfirmDialog, ErrorBanner, Field, Input, Spinner, Toggle } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
-import { runEmbeddedSignup } from '../../lib/metaSignup'
+import { preloadSdk, startEmbeddedSignup, type SignupResult } from '../../lib/metaSignup'
 import { useWhatsAppConfig } from '../../lib/queries'
 import type { WhatsAppConfig } from '../../lib/types'
 
@@ -43,14 +43,27 @@ function ConnectionCard({ config }: { config: WhatsAppConfig }) {
   const status = STATUS[connection.status] ?? STATUS.DISCONNECTED
   const refresh = (c: WhatsAppConfig) => qc.setQueryData(['whatsapp-config'], c)
 
+  // Load Meta's SDK as soon as the page opens, so the click can open the pop-up immediately
+  // (pop-up blockers only allow windows opened directly inside the click).
+  useEffect(() => {
+    if (signup.available && signup.app_id) void preloadSdk(signup.app_id, signup.graph_api_version)
+  }, [signup.available, signup.app_id, signup.graph_api_version])
+
+  const cancelSignup = useRef<(() => void) | null>(null)
   const connect = useMutation({
-    mutationFn: async () => {
-      const result = await runEmbeddedSignup(signup.app_id!, signup.config_id!, signup.graph_api_version)
-      return api<WhatsAppConfig>('/settings/whatsapp/connect', { method: 'POST', body: result })
-    },
+    mutationFn: async (pending: Promise<SignupResult>) =>
+      api<WhatsAppConfig>('/settings/whatsapp/connect', { method: 'POST', body: await pending }),
     onSuccess: (c) => { setError(null); refresh(c); toast('WhatsApp Business connected') },
     onError: (e) => setError(errorMessage(e)),
+    onSettled: () => { cancelSignup.current = null },
   })
+  const startConnect = () => {
+    setError(null)
+    // Synchronous: FB.login runs inside this click handler.
+    const session = startEmbeddedSignup(signup.app_id!, signup.config_id!, signup.graph_api_version)
+    cancelSignup.current = session.cancel
+    connect.mutate(session.result)
+  }
   const disconnect = useMutation({
     mutationFn: () => api<WhatsAppConfig>('/settings/whatsapp/disconnect', { method: 'POST' }),
     onSuccess: (c) => { setConfirmDisconnect(false); setError(null); refresh(c); toast('WhatsApp disconnected') },
@@ -96,9 +109,12 @@ function ConnectionCard({ config }: { config: WhatsAppConfig }) {
 
         <div className="flex flex-wrap gap-2">
           {!connected && (
-            <Button onClick={() => connect.mutate()} loading={connect.isPending} disabled={!signup.available}>
-              <Plug className="size-4" aria-hidden /> {hasConnection ? 'Reconnect WhatsApp Business' : 'Connect WhatsApp Business'}
+            <Button onClick={startConnect} loading={connect.isPending} disabled={!signup.available}>
+              <Plug className="size-4" aria-hidden /> {connect.isPending ? 'Waiting for Meta…' : hasConnection ? 'Reconnect WhatsApp Business' : 'Connect WhatsApp Business'}
             </Button>
+          )}
+          {connect.isPending && (
+            <Button variant="ghost" onClick={() => cancelSignup.current?.()}>Cancel</Button>
           )}
           {hasConnection && (
             <Button variant="danger" onClick={() => setConfirmDisconnect(true)}>

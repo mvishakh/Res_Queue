@@ -7,12 +7,14 @@
  *   - the chosen `waba_id` and `phone_number_id` (from a window message posted by Meta).
  * Both go to our server, which exchanges the code for a token. No token ever touches the browser.
  *
- * Not yet exercised against a live Meta app — see docs/WHATSAPP_INTEGRATION.md.
+ * Pop-up blockers only allow a window opened *directly* inside the click. So the SDK is
+ * preloaded when the settings page opens (`preloadSdk`), and `startEmbeddedSignup` calls
+ * FB.login synchronously — nothing is awaited between the click and FB.login.
  */
 
 interface FacebookSdk {
   init(options: { appId: string; autoLogAppEvents: boolean; xfbml: boolean; version: string }): void
-  login(callback: (response: { authResponse?: { code?: string } | null }) => void, options: Record<string, unknown>): void
+  login(callback: (response: { authResponse?: { code?: string } | null; status?: string }) => void, options: Record<string, unknown>): void
 }
 
 declare global {
@@ -30,6 +32,7 @@ export interface SignupResult {
 
 const SDK_SRC = 'https://connect.facebook.net/en_US/sdk.js'
 let sdkPromise: Promise<FacebookSdk> | null = null
+let sdkReady: FacebookSdk | null = null
 
 function loadSdk(appId: string, version: string): Promise<FacebookSdk> {
   if (sdkPromise) return sdkPromise
@@ -46,6 +49,7 @@ function loadSdk(appId: string, version: string): Promise<FacebookSdk> {
     window.fbAsyncInit = () => {
       window.clearTimeout(timer)
       window.FB!.init({ appId, autoLogAppEvents: true, xfbml: false, version })
+      sdkReady = window.FB!
       resolve(window.FB!)
     }
     const script = document.createElement('script')
@@ -55,78 +59,107 @@ function loadSdk(appId: string, version: string): Promise<FacebookSdk> {
     script.crossOrigin = 'anonymous'
     script.onerror = () => {
       window.clearTimeout(timer)
-      fail('Could not load Meta’s sign-up window. Check that pop-ups and facebook.com are not blocked.')
+      fail('Could not load Meta’s sign-up window. Check that facebook.com is not blocked for this site.')
     }
     document.body.appendChild(script)
   })
   return sdkPromise
 }
 
-/** Run Embedded Signup and resolve with the code and the chosen account/number. */
-export async function runEmbeddedSignup(appId: string, configId: string, graphVersion: string): Promise<SignupResult> {
-  const FB = await loadSdk(appId, graphVersion)
+/** Load Meta's SDK ahead of the click. Resolves true when ready; never throws. */
+export function preloadSdk(appId: string, version: string): Promise<boolean> {
+  return loadSdk(appId, version).then(
+    () => true,
+    () => false,
+  )
+}
 
-  return new Promise<SignupResult>((resolve, reject) => {
-    let code: string | null = null
-    let ids: { waba_id: string; phone_number_id: string } | null = null
-    const finish = () => {
-      if (code && ids) {
-        window.removeEventListener('message', onMessage)
-        resolve({ code, ...ids })
-      }
-    }
-    const onMessage = (event: MessageEvent) => {
-      // Only trust messages from Meta's own origins
-      let host = ''
-      try {
-        host = new URL(event.origin).hostname
-      } catch {
-        return
-      }
-      if (host !== 'facebook.com' && !host.endsWith('.facebook.com')) return
-      let data: { type?: string; event?: string; data?: Record<string, string> }
-      try {
-        data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
-      } catch {
-        return
-      }
-      if (data?.type !== 'WA_EMBEDDED_SIGNUP') return
-      if (data.event === 'CANCEL' || data.event === 'ERROR') {
-        window.removeEventListener('message', onMessage)
-        reject(new Error(data.event === 'CANCEL' ? 'WhatsApp sign-up was cancelled.' : 'Meta reported an error during sign-up.'))
-        return
-      }
-      if (data.data?.waba_id && data.data?.phone_number_id) {
-        ids = { waba_id: String(data.data.waba_id), phone_number_id: String(data.data.phone_number_id) }
-        finish()
-      }
-    }
-    window.addEventListener('message', onMessage)
+export function isSdkReady(): boolean {
+  return sdkReady !== null
+}
 
-    FB.login(
-      (response) => {
-        const c = response.authResponse?.code
-        if (!c) {
-          window.removeEventListener('message', onMessage)
-          reject(new Error('WhatsApp sign-up was not completed.'))
+export interface SignupSession {
+  result: Promise<SignupResult>
+  /** Stop waiting (e.g. the pop-up was blocked or closed without finishing). */
+  cancel: () => void
+}
+
+/**
+ * Call this directly in the click handler. When the SDK is preloaded, FB.login (which opens
+ * the pop-up) runs synchronously inside the click, so pop-up blockers allow it.
+ */
+export function startEmbeddedSignup(appId: string, configId: string, graphVersion: string): SignupSession {
+  let cancel: () => void = () => {}
+
+  const run = (FB: FacebookSdk) =>
+    new Promise<SignupResult>((resolve, reject) => {
+      let code: string | null = null
+      let ids: { waba_id: string; phone_number_id: string } | null = null
+      let done = false
+      const stop = (error?: Error) => {
+        if (done) return
+        done = true
+        window.removeEventListener('message', onMessage)
+        if (error) reject(error)
+      }
+      cancel = () => stop(new Error('WhatsApp sign-up was cancelled.'))
+      const finish = () => {
+        if (code && ids && !done) {
+          stop()
+          resolve({ code, ...ids })
+        }
+      }
+      const onMessage = (event: MessageEvent) => {
+        // Only trust messages from Meta's own origins
+        let host = ''
+        try {
+          host = new URL(event.origin).hostname
+        } catch {
           return
         }
-        code = c
-        finish()
-        // The account details normally arrive just before or after; give up if they never do.
-        setTimeout(() => {
-          if (!ids) {
-            window.removeEventListener('message', onMessage)
-            reject(new Error('Meta did not report which WhatsApp number was chosen. Please try again.'))
+        if (host !== 'facebook.com' && !host.endsWith('.facebook.com')) return
+        let data: { type?: string; event?: string; data?: Record<string, string> }
+        try {
+          data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
+        } catch {
+          return
+        }
+        if (data?.type !== 'WA_EMBEDDED_SIGNUP') return
+        if (data.event === 'CANCEL' || data.event === 'ERROR') {
+          stop(new Error(data.event === 'CANCEL' ? 'WhatsApp sign-up was cancelled.' : 'Meta reported an error during sign-up.'))
+          return
+        }
+        if (data.data?.waba_id && data.data?.phone_number_id) {
+          ids = { waba_id: String(data.data.waba_id), phone_number_id: String(data.data.phone_number_id) }
+          finish()
+        }
+      }
+      window.addEventListener('message', onMessage)
+
+      FB.login(
+        (response) => {
+          const c = response.authResponse?.code
+          if (!c) {
+            stop(new Error('WhatsApp sign-up was not completed.'))
+            return
           }
-        }, 15_000)
-      },
-      {
-        config_id: configId,
-        response_type: 'code',
-        override_default_response_type: true,
-        extras: { setup: {}, sessionInfoVersion: '3' },
-      },
-    )
-  })
+          code = c
+          finish()
+          // The account details normally arrive just before or after; give up if they never do.
+          window.setTimeout(() => {
+            if (!ids) stop(new Error('Meta did not report which WhatsApp number was chosen. Please try again.'))
+          }, 15_000)
+        },
+        {
+          config_id: configId,
+          response_type: 'code',
+          override_default_response_type: true,
+          extras: { setup: {}, sessionInfoVersion: '3' },
+        },
+      )
+    })
+
+  // Preloaded: open the pop-up right now, inside the click. Otherwise load first (may be blocked).
+  const result = sdkReady ? run(sdkReady) : loadSdk(appId, graphVersion).then(run)
+  return { result, cancel: () => cancel() }
 }
