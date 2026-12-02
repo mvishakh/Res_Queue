@@ -17,7 +17,14 @@ const STATUS: Record<string, { tone: 'ok' | 'bad' | 'neutral'; label: string }> 
 
 /** Settings → WhatsApp (owner only; the API enforces it too). */
 export function WhatsAppSettings() {
-  const { data } = useWhatsAppConfig()
+  const { data, error, refetch, isFetching } = useWhatsAppConfig()
+  if (error && !data)
+    return (
+      <div className="max-w-3xl space-y-3">
+        <ErrorBanner>Could not load the WhatsApp settings: {errorMessage(error)}</ErrorBanner>
+        <Button variant="secondary" loading={isFetching} onClick={() => void refetch()}>Try again</Button>
+      </div>
+    )
   if (!data) return <Spinner />
   return (
     <div className="max-w-3xl space-y-6">

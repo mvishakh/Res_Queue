@@ -34,7 +34,17 @@ let sdkPromise: Promise<FacebookSdk> | null = null
 function loadSdk(appId: string, version: string): Promise<FacebookSdk> {
   if (sdkPromise) return sdkPromise
   sdkPromise = new Promise<FacebookSdk>((resolve, reject) => {
+    const fail = (message: string) => {
+      sdkPromise = null
+      reject(new Error(message))
+    }
+    // Tracking protection or a blocker can stall the script without an error event.
+    const timer = window.setTimeout(
+      () => fail('Meta’s sign-up window did not load. Allow connect.facebook.net (turn off tracking prevention or ad blockers for this site) and try again.'),
+      20_000,
+    )
     window.fbAsyncInit = () => {
+      window.clearTimeout(timer)
       window.FB!.init({ appId, autoLogAppEvents: true, xfbml: false, version })
       resolve(window.FB!)
     }
@@ -44,8 +54,8 @@ function loadSdk(appId: string, version: string): Promise<FacebookSdk> {
     script.defer = true
     script.crossOrigin = 'anonymous'
     script.onerror = () => {
-      sdkPromise = null
-      reject(new Error('Could not load Meta’s sign-up window. Check that pop-ups and facebook.com are not blocked.'))
+      window.clearTimeout(timer)
+      fail('Could not load Meta’s sign-up window. Check that pop-ups and facebook.com are not blocked.')
     }
     document.body.appendChild(script)
   })

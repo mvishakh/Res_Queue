@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../components/Toast'
+import { ApiError } from '../lib/api'
 import type { WhatsAppConfig } from '../lib/types'
 import { WhatsAppSettings } from '../pages/manager/WhatsAppSettings'
 
@@ -85,5 +86,16 @@ describe('WhatsApp settings', () => {
     renderWith({ ...CONNECTED, sending_via: null, connection: { ...CONNECTED.connection, status: 'TOKEN_INVALID', last_error: 'token expired' } })
     expect(await screen.findByText('Reconnect needed')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Reconnect WhatsApp Business/ })).toBeEnabled()
+  })
+
+  it('shows the error instead of loading forever when the settings cannot be loaded', async () => {
+    apiMock.mockRejectedValue(new ApiError(500, 'internal_error', 'Something went wrong. Please try again.'))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ToastProvider><WhatsAppSettings /></ToastProvider>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/Could not load the WhatsApp settings/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 })
