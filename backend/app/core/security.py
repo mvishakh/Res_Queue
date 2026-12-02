@@ -47,7 +47,7 @@ def decode_supabase_token(token: str) -> dict:
             key = _jwks_client(jwks_url).get_signing_key_from_jwt(token).key
         else:
             raise AuthenticationFailed("Unsupported token algorithm")
-        return jwt.decode(token, key, algorithms=[alg], audience="authenticated")
+        return jwt.decode(token, key, algorithms=[alg], audience="authenticated", options={"require": ["exp", "sub"]})
     except AuthenticationFailed:
         raise
     except jwt.PyJWTError as exc:

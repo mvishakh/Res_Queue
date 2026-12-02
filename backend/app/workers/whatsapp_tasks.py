@@ -25,6 +25,6 @@ def dispatch_due_messages() -> int:
         with SessionLocal() as db:
             try:
                 whatsapp_service.deliver_message(db, message_id)
-            except Exception:  # noqa: BLE001 — one bad message must not stop the sweep
+            except Exception:  # one bad message must not stop the sweep
                 logger.exception("Outbox delivery crashed for %s", message_id)
     return len(ids)

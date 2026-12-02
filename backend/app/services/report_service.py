@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import StaffContext
 from app.models import ActivityLog, DiningTable, QueueEntry, Restaurant, StaffProfile, TableAllocation, WhatsAppMessage
-from app.models.enums import AllocationStatus, MessageStatus, QueueStatus, TableStatus
+from app.models.enums import AllocationEndReason, AllocationStatus, MessageStatus, QueueStatus, TableStatus
 from app.schemas.admin import ActivityOut, MessageOut
 from app.schemas.tables import AllocationOut
 from app.services.common import db_now
@@ -217,8 +217,8 @@ def analytics(db: Session, ctx: StaffContext, days: int) -> AnalyticsOut:
     # A party counts as served once it was seated (COMPLETED) or is seated now (ASSIGNED).
     served_statuses = {QueueStatus.ASSIGNED, QueueStatus.COMPLETED}
     by_day: dict = {start + timedelta(days=i): {"reg": 0, "served": 0, "cancelled": 0, "waits": []} for i in range(days)}
-    waits, sizes, no_shows = [], [], 0
-    for d, status, size, created, assigned, reason in entries:
+    waits, sizes = [], []
+    for d, status, size, created, assigned, _reason in entries:
         bucket = by_day[d]
         bucket["reg"] += 1
         sizes.append(size)
@@ -229,8 +229,18 @@ def analytics(db: Session, ctx: StaffContext, days: int) -> AnalyticsOut:
             waits.append(w)
         elif status == QueueStatus.CANCELLED:
             bucket["cancelled"] += 1
-            if reason and reason.lower().startswith("no-show"):
-                no_shows += 1
+
+    # A no-show is an allocation released as NO_SHOW — whatever reason text staff typed.
+    no_shows = db.scalar(
+        select(func.count(func.distinct(TableAllocation.queue_entry_id)))
+        .join(QueueEntry, QueueEntry.id == TableAllocation.queue_entry_id)
+        .where(
+            TableAllocation.restaurant_id == rid,
+            TableAllocation.end_reason == AllocationEndReason.NO_SHOW,
+            QueueEntry.business_date >= start,
+            QueueEntry.business_date <= end,
+        )
+    ) or 0
 
     hours = db.execute(
         select(

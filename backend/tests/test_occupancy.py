@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import text, update
 from sqlalchemy.exc import IntegrityError
 
+from app.core.errors import NotFoundError
 from app.models import TableAllocation
 from app.models.enums import AllocationStatus, StaffRole
 from app.services import allocation_service, table_service
@@ -104,7 +105,7 @@ def test_sessions_are_isolated_per_restaurant(db, client, restaurant, manager_ct
     assert res.status_code == 200
     assert all(t["id"] != str(table.id) for t in res.json())
     other_ctx = ctx_for(other, other_waiter, StaffRole.WAITER)
-    with pytest.raises(Exception):
+    with pytest.raises(NotFoundError):
         table_service.mark_available(db, other_ctx, table.id)
 
 

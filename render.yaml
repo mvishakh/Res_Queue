@@ -44,7 +44,8 @@ services:
     buildCommand: pip install -r requirements.txt
     # Applies pending Alembic migrations before each deploy goes live.
     preDeployCommand: alembic upgrade head
-    # --proxy-headers + FORWARDED_ALLOW_IPS: use the real client IP (QR join rate limit) behind Render's proxy
+    # --proxy-headers: correct scheme/host behind Render's proxy. The QR join rate limit keys on
+    # Cloudflare's CF-Connecting-IP (app/utils/ratelimit.py), never on X-Forwarded-For.
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /api/health
     envVars:

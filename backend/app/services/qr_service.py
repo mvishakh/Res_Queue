@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError, ConflictError, NotFoundError, RestaurantUnavailable
 from app.core.security import StaffContext
 from app.models import Restaurant
-from app.models.enums import QueueStatus, RegistrationSource
+from app.models.enums import MessageStatus, MessageType, QueueStatus, RegistrationSource
 from app.schemas.branding import Theme
 from app.schemas.queue import QueueRegistrationIn
 from app.services import branding_service, queue_service
@@ -97,13 +97,13 @@ def _qr(url: str) -> segno.QRCode:
 
 def render_svg(url: str) -> bytes:
     buf = io.BytesIO()
-    _qr(url).save(buf, kind="svg", scale=10, border=4, dark="#1e1b3a", light="#ffffff", xmldecl=True, svgns=True)
+    _qr(url).save(buf, kind="svg", scale=10, border=4, dark="#29243b", light="#ffffff", xmldecl=True, svgns=True)
     return buf.getvalue()
 
 
 def render_png(url: str, scale: int = 16) -> bytes:
     buf = io.BytesIO()
-    _qr(url).save(buf, kind="png", scale=scale, border=4, dark="#1e1b3a", light="#ffffff")
+    _qr(url).save(buf, kind="png", scale=scale, border=4, dark="#29243b", light="#ffffff")
     return buf.getvalue()
 
 
@@ -224,5 +224,6 @@ def public_join(db: Session, join_code: str, data: PublicJoinIn) -> PublicJoinOu
         party_size=out.party_size,
         status=out.status,
         table_number=out.allocation.table_number if out.allocation and out.status == QueueStatus.ASSIGNED else None,
-        whatsapp_updates=bool(data.whatsapp_consent),
+        # True only when the menu message is really going out (consent given AND WhatsApp enabled)
+        whatsapp_updates=any(m.message_type == MessageType.MENU and m.status != MessageStatus.SKIPPED for m in out.messages),
     )

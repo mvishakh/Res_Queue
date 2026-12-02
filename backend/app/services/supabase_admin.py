@@ -1,9 +1,13 @@
 """Server-side calls to Supabase that need the service-role key (never exposed to browsers)."""
 
+import logging
+
 import httpx
 
 from app.core.config import get_settings
-from app.core.errors import ConflictError, ServiceUnavailable
+from app.core.errors import ConflictError, ServiceUnavailable, ValidationFailed
+
+logger = logging.getLogger(__name__)
 
 
 def _require_admin() -> tuple[str, str]:
@@ -31,8 +35,17 @@ def create_auth_user(email: str, password: str, full_name: str) -> str:
         raise ServiceUnavailable("Could not reach Supabase Auth") from exc
     if r.status_code in (200, 201):
         return r.json()["id"]
-    if r.status_code == 422 or "already" in r.text.lower():
+    try:
+        body = r.json()
+    except ValueError:
+        body = {}
+    code = str(body.get("error_code") or body.get("code") or "")
+    message = str(body.get("msg") or body.get("message") or body.get("error_description") or "")
+    # Supabase answers 422 both for an existing email and for a rejected password.
+    if code in ("email_exists", "user_already_exists") or "already" in message.lower():
         raise ConflictError("A user with this email already exists in Supabase Auth")
+    if r.status_code in (400, 422):
+        raise ValidationFailed(message or "Supabase Auth rejected these details (check the email and temporary password)")
     raise ServiceUnavailable(f"Supabase Auth rejected the request ({r.status_code})")
 
 
@@ -41,8 +54,11 @@ def find_auth_user_id(email: str) -> str | None:
     base, key = _require_admin()
     page = 1
     while page <= 50:
-        r = httpx.get(f"{base}/auth/v1/admin/users", headers=_headers(key), params={"page": page, "per_page": 200}, timeout=15)
-        r.raise_for_status()
+        try:
+            r = httpx.get(f"{base}/auth/v1/admin/users", headers=_headers(key), params={"page": page, "per_page": 200}, timeout=15)
+            r.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise ServiceUnavailable("Could not look up the user in Supabase Auth") from exc
         users = r.json().get("users", [])
         for u in users:
             if (u.get("email") or "").lower() == email.lower():
@@ -76,5 +92,5 @@ def delete_object(path: str) -> None:
         base, key = _require_admin()
         bucket = get_settings().supabase_storage_bucket
         httpx.request("DELETE", f"{base}/storage/v1/object/{bucket}", headers=_headers(key), json={"prefixes": [path]}, timeout=15)
-    except Exception:  # noqa: BLE001 — orphaned images are harmless
-        pass
+    except Exception:  # an orphaned image is harmless; never fail the request for it
+        logger.warning("Could not delete storage object %s", path, exc_info=True)

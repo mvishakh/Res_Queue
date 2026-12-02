@@ -23,6 +23,14 @@ from app.services import branding_service, supabase_admin, whatsapp_service
 from app.services.common import log_activity
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+_SIGNATURES = {"image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG\r\n\x1a\n", "image/webp": b"RIFF"}
+
+
+def _looks_like(content: bytes, content_type: str) -> bool:
+    """The bytes really are the declared image type (not, say, HTML renamed to .png)."""
+    if not content.startswith(_SIGNATURES[content_type]):
+        return False
+    return content_type != "image/webp" or content[8:12] == b"WEBP"
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
@@ -121,6 +129,8 @@ def create_category(db: Session, ctx: StaffContext, data: CategoryIn) -> MenuCat
 def update_category(db: Session, ctx: StaffContext, category_id: uuid.UUID, data: CategoryUpdate) -> MenuCategory:
     c = _get_category(db, ctx, category_id)
     for k, v in data.model_dump(exclude_unset=True).items():
+        if v is None and k != "description":  # only the description may be cleared
+            continue
         setattr(c, k, v)
     log_activity(db, restaurant_id=ctx.restaurant_id, action="MENU_CATEGORY_UPDATED", entity_type="menu_category",
                  entity_id=c.id, actor_id=ctx.staff_id, details=data.model_dump(exclude_unset=True, mode="json"))
@@ -154,7 +164,7 @@ def update_item(db: Session, ctx: StaffContext, item_id: uuid.UUID, data: ItemUp
     if "category_id" in changes and changes["category_id"] is not None:
         _get_category(db, ctx, changes["category_id"])
     for k, v in changes.items():
-        if k == "category_id" and v is None:
+        if v is None and k not in ("description", "dietary_type"):  # those two may be cleared
             continue
         setattr(i, k, v)
     log_activity(db, restaurant_id=ctx.restaurant_id, action="MENU_ITEM_UPDATED", entity_type="menu_item",
@@ -177,7 +187,7 @@ def delete_item(db: Session, ctx: StaffContext, item_id: uuid.UUID) -> None:
 def upload_item_image(db: Session, ctx: StaffContext, item_id: uuid.UUID, content: bytes, content_type: str) -> MenuItem:
     i = _get_item(db, ctx, item_id)
     ext = ALLOWED_IMAGE_TYPES.get(content_type)
-    if ext is None:
+    if ext is None or not _looks_like(content, content_type):
         raise ValidationFailed("Upload a JPEG, PNG or WebP image")
     if len(content) > MAX_IMAGE_BYTES:
         raise ValidationFailed("Images must be 5 MB or smaller")

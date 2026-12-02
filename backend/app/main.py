@@ -26,6 +26,22 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
+@app.middleware("http")
+async def unexpected_error_handler(request: Request, call_next):
+    """Turn an unhandled exception into the standard JSON error.
+
+    Registered before CORSMiddleware so it runs *inside* it: the 500 response then still
+    carries CORS headers and the browser shows the real error instead of a CORS failure."""
+    try:
+        return await call_next(request)
+    except Exception:
+        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        return JSONResponse(
+            status_code=500,
+            content={"error": {"code": "internal_error", "message": "Something went wrong. Please try again.", "details": {}}},
+        )
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

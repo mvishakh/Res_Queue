@@ -20,7 +20,7 @@ from app.schemas.admin import (
     WhatsAppConfigOut,
 )
 from app.services import supabase_admin
-from app.services.common import log_activity
+from app.services.common import lock_restaurant, log_activity
 
 
 def get_restaurant(db: Session, ctx: StaffContext) -> Restaurant:
@@ -130,11 +130,15 @@ def add_staff(db: Session, ctx: StaffContext, data: StaffCreateIn) -> StaffOut:
 
 
 def update_staff(db: Session, ctx: StaffContext, membership_id: uuid.UUID, data: StaffUpdateIn) -> StaffOut:
+    # Serialize staff changes per restaurant, so two owners demoting each other at the same
+    # moment cannot both pass the "at least one active owner" check.
+    lock_restaurant(db, ctx.restaurant_id)
     m = db.get(RestaurantStaff, membership_id)
     if m is None or m.restaurant_id != ctx.restaurant_id:
         raise NotFoundError("Staff member not found")
-    changes = data.model_dump(exclude_unset=True)
-    demoting_owner = m.role == StaffRole.OWNER and (
+    changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    # Only an *active* owner counts towards the minimum; changing an inactive one is safe.
+    demoting_owner = m.role == StaffRole.OWNER and m.is_active and (
         changes.get("role", StaffRole.OWNER) != StaffRole.OWNER or changes.get("is_active") is False
     )
     if demoting_owner:
@@ -151,7 +155,7 @@ def update_staff(db: Session, ctx: StaffContext, membership_id: uuid.UUID, data:
         setattr(m, k, v)
     m.updated_at = func.now()
     log_activity(db, restaurant_id=ctx.restaurant_id, action="STAFF_UPDATED", entity_type="staff", entity_id=m.staff_id,
-                 actor_id=ctx.staff_id, details=data.model_dump(exclude_unset=True, mode="json"))
+                 actor_id=ctx.staff_id, details=data.model_dump(exclude_unset=True, exclude_none=True, mode="json"))
     db.commit()
     db.refresh(m)
     return _staff_out(m)

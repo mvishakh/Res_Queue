@@ -6,7 +6,7 @@ from app.core.errors import AppError
 from app.core.security import OWNER_ONLY, QUEUE_STAFF, StaffContext
 from app.services import qr_service
 from app.services.qr_service import PublicJoinIn, PublicJoinInfo, PublicJoinOut, QrInfoOut, QrSettingsIn
-from app.utils.ratelimit import RateLimiter
+from app.utils.ratelimit import RateLimiter, client_ip
 
 router = APIRouter(prefix="/qr", tags=["qr"])
 public_router = APIRouter(prefix="/public/join", tags=["public"])
@@ -79,7 +79,6 @@ def join_info(join_code: str, db: Session = Depends(get_db)):
 
 @public_router.post("/{join_code}", response_model=PublicJoinOut, status_code=status.HTTP_201_CREATED)
 def join(join_code: str, data: PublicJoinIn, request: Request, db: Session = Depends(get_db)):
-    client = request.client.host if request.client else "unknown"
-    if not join_limiter.allow(f"{client}:{join_code.lower()}"):
+    if not join_limiter.allow(f"{client_ip(request)}:{join_code.lower()}"):
         raise TooManyRequests("Too many registrations from this device. Please wait a few minutes or see the host.")
     return qr_service.public_join(db, join_code, data)

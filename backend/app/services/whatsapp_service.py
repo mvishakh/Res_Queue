@@ -57,7 +57,12 @@ class WhatsAppCloudClient:
     def __init__(self, access_token: str, api_version: str, http: httpx.Client | None = None):
         self._token = access_token
         self._version = api_version
+        self._owns_http = http is None
         self._http = http or httpx.Client(timeout=15.0)
+
+    def close(self) -> None:
+        if self._owns_http:
+            self._http.close()
 
     def send(self, phone_number_id: str, payload: dict) -> str:
         """POST /{phone_number_id}/messages. Returns the WhatsApp message id (wamid)."""
@@ -267,8 +272,10 @@ def deliver_message(db: Session, message_id: uuid.UUID, client: WhatsAppCloudCli
         return message.status
 
     message.attempt_count += 1
+    own_client = client is None
+    sender = client or get_client()
     try:
-        wamid = (client or get_client()).send(phone_number_id, message.payload)
+        wamid = sender.send(phone_number_id, message.payload)
     except WhatsAppSendError as exc:
         logger.warning("WhatsApp send failed for %s (attempt %s): %s", message.id, message.attempt_count, exc)
         if exc.retryable and message.attempt_count < settings.whatsapp_max_attempts:
@@ -282,6 +289,9 @@ def deliver_message(db: Session, message_id: uuid.UUID, client: WhatsAppCloudCli
         message.sent_at = now
         message.last_error = None
         message.next_attempt_at = None
+    finally:
+        if own_client:
+            sender.close()  # one client per delivery: don't leak connection pools in the worker
     db.commit()
     return message.status
 

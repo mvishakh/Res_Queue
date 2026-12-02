@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import ConflictError, NotFoundError, PermissionDenied
 from app.core.security import StaffContext
@@ -62,8 +62,11 @@ def serialize_table(table: DiningTable, *, can_undo: bool = False) -> TableOut:
 
 
 def list_tables(db: Session, ctx: StaffContext) -> list[TableOut]:
+    # Load every table's current party in one extra query (not one lazy load per occupied table)
     tables = db.scalars(
-        select(DiningTable).where(DiningTable.restaurant_id == ctx.restaurant_id, DiningTable.archived_at.is_(None))
+        select(DiningTable)
+        .where(DiningTable.restaurant_id == ctx.restaurant_id, DiningTable.archived_at.is_(None))
+        .options(selectinload(DiningTable.current_allocation))
     ).all()
     undoable = _undoable_table_ids(db, ctx, [t.id for t in tables])
     tables = sorted(tables, key=lambda t: _natural_key(t.table_number))
@@ -174,15 +177,43 @@ def _allocations_since(db: Session, table_id: uuid.UUID, since) -> list[TableAll
 
 
 def _undoable_table_ids(db: Session, ctx: StaffContext, table_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    """Tables whose last "Mark as Available" can still be undone by this user.
+
+    Two queries for the whole floor (not one or two per table): the table list is reloaded
+    constantly by both dashboards, and every query is a network round trip to the database.
+    Same rules as undo_mark_available."""
     if not table_ids:
         return set()
     now = db_now(db)
+    # Latest TABLE_FREED allocation per table, only if it ended inside the undo window
+    last_freed: dict[uuid.UUID, TableAllocation] = {
+        a.table_id: a
+        for a in db.scalars(
+            select(TableAllocation)
+            .where(
+                TableAllocation.table_id.in_(table_ids),
+                TableAllocation.status == AllocationStatus.COMPLETED,
+                TableAllocation.end_reason == AllocationEndReason.TABLE_FREED,
+                TableAllocation.ended_at >= now - UNDO_WINDOW,
+            )
+            .distinct(TableAllocation.table_id)
+            .order_by(TableAllocation.table_id, TableAllocation.ended_at.desc())
+        )
+    }
+    if not last_freed:
+        return set()
+    since: dict[uuid.UUID, list[TableAllocation]] = {}
+    for a in db.scalars(
+        select(TableAllocation).where(
+            TableAllocation.table_id.in_(list(last_freed)),
+            TableAllocation.allocated_at >= min(a.ended_at for a in last_freed.values()),
+        )
+    ):
+        since.setdefault(a.table_id, []).append(a)
+
     result: set[uuid.UUID] = set()
-    for table_id in table_ids:
-        last = _last_freed_allocation(db, table_id)
-        if last is None or last.ended_at is None or now - last.ended_at > UNDO_WINDOW:
-            continue
-        later = [a for a in _allocations_since(db, table_id, last.ended_at) if a.id != last.id]
+    for table_id, last in last_freed.items():
+        later = [a for a in since.get(table_id, []) if a.id != last.id and a.allocated_at >= last.ended_at]
         if not later:
             result.add(table_id)
         elif (

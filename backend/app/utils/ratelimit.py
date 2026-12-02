@@ -9,6 +9,22 @@ import threading
 import time
 from collections import deque
 
+from starlette.requests import Request
+
+
+def client_ip(request: Request) -> str:
+    """The visitor's IP address, in a form a visitor cannot forge.
+
+    Behind Render the request passes through Cloudflare, which sets CF-Connecting-IP to the
+    address that actually connected (and overwrites any value the visitor sent). Without it
+    (local development) the connection's peer address is used. X-Forwarded-For is never read
+    here: a visitor can put any value in it, which would let a script dodge the rate limit.
+    """
+    cf = request.headers.get("cf-connecting-ip", "").strip()
+    if cf:
+        return cf
+    return request.client.host if request.client else "unknown"
+
 
 class RateLimiter:
     def __init__(self, max_events: int, window_seconds: float):
