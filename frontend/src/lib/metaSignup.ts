@@ -136,7 +136,16 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
       }
       window.addEventListener('message', onMessage)
 
-      FB.login(
+      // Watch whether the SDK actually manages to open its pop-up, so a blocked window
+      // shows a clear error instead of waiting forever.
+      const realOpen = window.open
+      let popup: Window | null | undefined
+      window.open = function (this: Window, ...args: Parameters<typeof window.open>) {
+        popup = realOpen.apply(window, args)
+        return popup
+      } as typeof window.open
+      try {
+        FB.login(
         (response) => {
           const c = response.authResponse?.code
           if (!c) {
@@ -156,7 +165,25 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
           override_default_response_type: true,
           extras: { setup: {}, sessionInfoVersion: '3' },
         },
-      )
+        )
+      } catch (error) {
+        stop(error instanceof Error ? error : new Error('Meta’s sign-up could not start.'))
+      } finally {
+        window.open = realOpen
+      }
+      if (popup === undefined) {
+        console.warn('[Smart Queue] FB.login did not open a window')
+        stop(new Error('Meta’s sign-up window did not open. Reload the page (Ctrl+Shift+R) and try again.'))
+      } else if (popup === null) {
+        console.warn('[Smart Queue] Meta pop-up was blocked by the browser')
+        stop(new Error('Your browser blocked Meta’s sign-up pop-up. Allow pop-ups for this site (icon at the right end of the address bar) and try again.'))
+      } else {
+        try {
+          popup.focus() // bring it in front in case it opened behind the browser
+        } catch {
+          /* cross-origin focus can throw; harmless */
+        }
+      }
     })
 
   // Preloaded: open the pop-up right now, inside the click. Otherwise load first (may be blocked).

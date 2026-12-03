@@ -1,22 +1,47 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isSdkReady, preloadSdk, startEmbeddedSignup } from '../lib/metaSignup'
 
 type LoginCallback = (response: { authResponse?: { code?: string } | null }) => void
 
+// The SDK is loaded once per page, so every test shares one fake FB object.
+const login = vi.fn<(cb: LoginCallback, options: Record<string, unknown>) => void>()
+let openResult: Window | null = null
+const focus = vi.fn()
+
+beforeAll(async () => {
+  const ready = preloadSdk('111', 'v23.0') // appends Meta's script tag
+  window.FB = { init: vi.fn(), login }
+  window.fbAsyncInit!() // what Meta's script calls when it has loaded
+  expect(await ready).toBe(true)
+  expect(isSdkReady()).toBe(true)
+})
+
+beforeEach(() => {
+  login.mockReset()
+  focus.mockReset()
+  openResult = { focus } as unknown as Window
+  // The browser's own window.open; the real SDK calls it to open the pop-up
+  window.open = vi.fn(() => openResult) as unknown as typeof window.open
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+/** What the real SDK does inside FB.login: open the dialog window. */
+const sdkOpensPopup = (cb?: (c: LoginCallback) => void) =>
+  login.mockImplementation((callback) => {
+    window.open('https://www.facebook.com/v23.0/dialog/oauth')
+    cb?.(callback)
+  })
+
 describe('Meta Embedded Signup (browser side)', () => {
   it('opens the pop-up synchronously inside the click once the SDK is preloaded', async () => {
     let loginCallback: LoginCallback | null = null
-    const login = vi.fn((cb: LoginCallback, _options: Record<string, unknown>) => { loginCallback = cb })
-    const ready = preloadSdk('111', 'v23.0') // appends Meta's script tag
-    window.FB = { init: vi.fn(), login }
-    window.fbAsyncInit!() // what Meta's script calls when it has loaded
-    expect(await ready).toBe(true)
-    expect(isSdkReady()).toBe(true)
+    sdkOpensPopup((cb) => { loginCallback = cb })
 
     const session = startEmbeddedSignup('111', '222', 'v23.0')
     // No await happened yet: FB.login must already have been called (pop-up blockers require this)
     expect(login).toHaveBeenCalledTimes(1)
     expect(login.mock.calls[0][1]).toMatchObject({ config_id: '222', response_type: 'code' })
+    expect(focus).toHaveBeenCalled() // brought to the front
 
     // Meta posts the chosen account, then FB.login returns the code
     window.dispatchEvent(new MessageEvent('message', {
@@ -28,7 +53,7 @@ describe('Meta Embedded Signup (browser side)', () => {
   })
 
   it('ignores look-alike messages from other sites and can be cancelled', async () => {
-    window.FB = { init: vi.fn(), login: vi.fn() }
+    sdkOpensPopup()
     const session = startEmbeddedSignup('111', '222', 'v23.0')
     window.dispatchEvent(new MessageEvent('message', {
       origin: 'https://evil.example',
@@ -36,5 +61,18 @@ describe('Meta Embedded Signup (browser side)', () => {
     }))
     session.cancel()
     await expect(session.result).rejects.toThrow('cancelled')
+  })
+
+  it('fails fast with a clear message when the browser blocks the pop-up', async () => {
+    openResult = null
+    sdkOpensPopup()
+    await expect(startEmbeddedSignup('111', '222', 'v23.0').result).rejects.toThrow('blocked')
+  })
+
+  it('fails fast when Meta never opens a window, and restores window.open', async () => {
+    const browserOpen = window.open
+    login.mockImplementation(() => {})
+    await expect(startEmbeddedSignup('111', '222', 'v23.0').result).rejects.toThrow('did not open')
+    expect(window.open).toBe(browserOpen)
   })
 })
