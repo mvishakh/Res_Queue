@@ -123,9 +123,10 @@ def signup_config() -> SignupConfigOut:
 class MetaRejected(ValidationFailed):
     """Meta answered with an error. `subcode` is Meta's error_subcode (never shown to users)."""
 
-    def __init__(self, message: str, subcode: int | None = None):
+    def __init__(self, message: str, subcode: int | None = None, meta_code: int | None = None):
         super().__init__(message)
         self.subcode = subcode
+        self.meta_code = meta_code
 
 
 def _http() -> httpx.Client:
@@ -134,7 +135,9 @@ def _http() -> httpx.Client:
 
 def _graph(method: str, path: str, *, token: str | None = None, params: dict | None = None) -> dict:
     url = f"{GRAPH}/{get_settings().whatsapp_api_version}/{path}"
-    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    headers = {"Accept-Language": "en-US"}  # Meta otherwise localises errors to the account's language
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     try:
         with _http() as http:
             response = http.request(method, url, params=params, headers=headers)
@@ -149,11 +152,12 @@ def _graph(method: str, path: str, *, token: str | None = None, params: dict | N
         error = body.get("error") or {}
         detail = error.get("error_user_msg") or error.get("message") or f"HTTP {response.status_code}"
         logger.warning("Meta Graph %s %s rejected: code=%s", method, path.split("?")[0], error.get("code"))
-        raise MetaRejected(f"Meta rejected the request: {detail}", error.get("error_subcode"))
+        raise MetaRejected(f"Meta rejected the request: {detail}", error.get("error_subcode"), error.get("code"))
     return body
 
 
 _REDIRECT_URI_MISMATCH = 36008
+_URL_NOT_IN_APP_DOMAINS = 191  # "Can't load URL: the domain of this URL isn't included in the app's domains"
 
 
 def _exchange_code(code: str, sdk_redirect_uri: str | None = None) -> str:
@@ -172,9 +176,11 @@ def _exchange_code(code: str, sdk_redirect_uri: str | None = None) -> str:
             body = _graph("GET", "oauth/access_token", params={**params, **({"redirect_uri": redirect} if redirect else {})})
             break
         except MetaRejected as exc:
-            if exc.subcode != _REDIRECT_URI_MISMATCH or i == len(candidates) - 1:
+            redirect_problem = exc.subcode == _REDIRECT_URI_MISMATCH or exc.meta_code == _URL_NOT_IN_APP_DOMAINS
+            if not redirect_problem or i == len(candidates) - 1:
                 raise
-            logger.info("Meta code exchange: redirect_uri form %d rejected (36008), trying the next", i)
+            logger.info("Meta code exchange: redirect_uri form %d rejected (code=%s subcode=%s), trying the next",
+                        i, exc.meta_code, exc.subcode)
     token = body.get("access_token")
     if not token:
         raise ValidationFailed("Meta did not return an access token for this sign-up")

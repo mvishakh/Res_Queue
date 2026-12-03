@@ -141,6 +141,8 @@ def fake_graph(monkeypatch):
         if path == "oauth/access_token" and request.url.params.get("grant_type") == "fb_exchange_token":
             return httpx.Response(200, json={"access_token": "EAAG-long-lived-token"})
         if path == "oauth/access_token":
+            if request.url.params.get("code") == "needs-site-uri" and request.url.params.get("redirect_uri", "").startswith("https://staticxx"):
+                return httpx.Response(400, json={"error": {"message": "Can't load URL: The domain of this URL isn't included in the app's domains.", "code": 191}})
             if request.url.params.get("code") == "needs-site-uri" and request.url.params.get("redirect_uri") != "https://queue.example.com/":
                 return httpx.Response(400, json={"error": {"message": "Error validating verification code.", "code": 100, "error_subcode": 36008}})
             if request.url.params.get("code") == "bad-code-xxxx":
