@@ -139,6 +139,8 @@ def fake_graph(monkeypatch):
         path = request.url.path.split("/", 2)[2]  # drop /v23.0/
         calls.append((request.method, path, dict(request.url.params), request.headers.get("authorization")))
         if path == "oauth/access_token":
+            if request.url.params.get("code") == "needs-redirect-uri" and "redirect_uri" not in request.url.params:
+                return httpx.Response(400, json={"error": {"message": "Error validating verification code.", "code": 100, "error_subcode": 36008}})
             if request.url.params.get("code") == "bad-code-xxxx":
                 return httpx.Response(400, json={"error": {"message": "Invalid verification code format.", "code": 100}})
             return httpx.Response(200, json={"access_token": "EAAG-new-business-token", "token_type": "bearer"})
@@ -211,6 +213,16 @@ def test_phone_must_belong_to_the_chosen_business_account(client, owner, fake_gr
     state["phones"] = [{"id": "299999999999", "display_phone_number": "+1 555 0100"}]
     r = client.post("/api/settings/whatsapp/connect", json=CONNECT, headers=auth(owner))
     assert r.status_code == 422 and "does not belong" in r.json()["error"]["message"]
+
+
+def test_code_exchange_retries_with_the_site_address_as_redirect_uri(client, owner, fake_graph, monkeypatch):
+    _, calls = fake_graph
+    monkeypatch.setattr(get_settings(), "public_app_url", "https://queue.example.com")
+    r = client.post("/api/settings/whatsapp/connect", json={**CONNECT, "code": "needs-redirect-uri"}, headers=auth(owner))
+    assert r.status_code == 200, r.text
+    exchanges = [c[2] for c in calls if c[1] == "oauth/access_token"]
+    assert len(exchanges) == 2 and "redirect_uri" not in exchanges[0]
+    assert exchanges[1]["redirect_uri"] == "https://queue.example.com/"
 
 
 def test_meta_rejection_is_reported_without_leaking_the_secret(client, owner, fake_graph):

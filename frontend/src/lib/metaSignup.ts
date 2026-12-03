@@ -168,7 +168,9 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
           config_id: configId,
           response_type: 'code',
           override_default_response_type: true,
-          extras: { setup: {}, sessionInfoVersion: '3' },
+          // Meta's current Embedded Signup example. The old `sessionInfoVersion: '3'` was retired
+          // by Meta (15 Oct 2026) and stopped the account details from being posted.
+          extras: { setup: {} },
         },
         )
       } catch (error) {

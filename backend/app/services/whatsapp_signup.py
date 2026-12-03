@@ -95,6 +95,14 @@ def signup_config() -> SignupConfigOut:
 # ---------------------------------------------------------------------------
 
 
+class MetaRejected(ValidationFailed):
+    """Meta answered with an error. `subcode` is Meta's error_subcode (never shown to users)."""
+
+    def __init__(self, message: str, subcode: int | None = None):
+        super().__init__(message)
+        self.subcode = subcode
+
+
 def _http() -> httpx.Client:
     return httpx.Client(timeout=20.0)
 
@@ -116,15 +124,28 @@ def _graph(method: str, path: str, *, token: str | None = None, params: dict | N
         error = body.get("error") or {}
         detail = error.get("error_user_msg") or error.get("message") or f"HTTP {response.status_code}"
         logger.warning("Meta Graph %s %s rejected: code=%s", method, path.split("?")[0], error.get("code"))
-        raise ValidationFailed(f"Meta rejected the request: {detail}")
+        raise MetaRejected(f"Meta rejected the request: {detail}", error.get("error_subcode"))
     return body
 
 
+_REDIRECT_URI_MISMATCH = 36008
+
+
 def _exchange_code(code: str) -> str:
+    """Exchange the sign-up code for the business token.
+
+    Codes from the JavaScript SDK are normally exchanged without a redirect_uri. Some apps get
+    "Error validating verification code … redirect_uri" (subcode 36008) instead; then retry once
+    with our site address, which is what the owner lists under Valid OAuth Redirect URIs."""
     s = get_settings()
-    body = _graph("GET", "oauth/access_token", params={
-        "client_id": s.meta_app_id, "client_secret": s.whatsapp_app_secret, "code": code,
-    })
+    params = {"client_id": s.meta_app_id, "client_secret": s.whatsapp_app_secret, "code": code}
+    try:
+        body = _graph("GET", "oauth/access_token", params=params)
+    except MetaRejected as exc:
+        if exc.subcode != _REDIRECT_URI_MISMATCH:
+            raise
+        logger.info("Meta code exchange needs a redirect_uri; retrying with the site address")
+        body = _graph("GET", "oauth/access_token", params={**params, "redirect_uri": s.public_app_url.rstrip("/") + "/"})
     token = body.get("access_token")
     if not token:
         raise ValidationFailed("Meta did not return an access token for this sign-up")
