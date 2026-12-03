@@ -141,7 +141,7 @@ def fake_graph(monkeypatch):
         if path == "oauth/access_token" and request.url.params.get("grant_type") == "fb_exchange_token":
             return httpx.Response(200, json={"access_token": "EAAG-long-lived-token"})
         if path == "oauth/access_token":
-            if request.url.params.get("code") == "needs-redirect-uri" and "redirect_uri" not in request.url.params:
+            if request.url.params.get("code") == "needs-site-uri" and request.url.params.get("redirect_uri") != "https://queue.example.com/":
                 return httpx.Response(400, json={"error": {"message": "Error validating verification code.", "code": 100, "error_subcode": 36008}})
             if request.url.params.get("code") == "bad-code-xxxx":
                 return httpx.Response(400, json={"error": {"message": "Invalid verification code format.", "code": 100}})
@@ -244,14 +244,28 @@ def test_phone_must_belong_to_the_chosen_business_account(client, owner, fake_gr
     assert r.status_code == 422 and "does not belong" in r.json()["error"]["message"]
 
 
-def test_code_exchange_retries_with_the_site_address_as_redirect_uri(client, owner, fake_graph, monkeypatch):
+def test_code_is_exchanged_with_the_sdk_redirect_address_it_was_issued_for(client, owner, fake_graph):
     _, calls = fake_graph
-    monkeypatch.setattr(get_settings(), "public_app_url", "https://queue.example.com")
-    r = client.post("/api/settings/whatsapp/connect", json={**CONNECT, "code": "needs-redirect-uri"}, headers=auth(owner))
+    sdk = "https://staticxx.facebook.com/x/connect/xd_arbiter/?version=47"
+    r = client.post("/api/settings/whatsapp/connect", json={**CONNECT, "redirect_uri": sdk}, headers=auth(owner))
     assert r.status_code == 200, r.text
     exchanges = [c[2] for c in calls if c[1] == "oauth/access_token"]
-    assert len(exchanges) == 2 and "redirect_uri" not in exchanges[0]
-    assert exchanges[1]["redirect_uri"] == "https://queue.example.com/"
+    assert len(exchanges) == 1 and exchanges[0]["redirect_uri"] == sdk
+
+
+def test_code_exchange_tries_each_redirect_form_on_36008(client, owner, fake_graph, monkeypatch):
+    _, calls = fake_graph
+    monkeypatch.setattr(get_settings(), "public_app_url", "https://queue.example.com")
+    r = client.post("/api/settings/whatsapp/connect", json={**CONNECT, "code": "needs-site-uri"}, headers=auth(owner))
+    assert r.status_code == 200, r.text
+    tried = [c[2].get("redirect_uri") for c in calls if c[1] == "oauth/access_token"]
+    assert tried == ["https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46", None, "https://queue.example.com/"]
+
+
+def test_only_metas_own_redirect_address_is_accepted(client, owner, fake_graph):
+    for bad in ("https://evil.example/x/connect/xd_arbiter/?version=46", "https://staticxx.facebook.com/other"):
+        r = client.post("/api/settings/whatsapp/connect", json={**CONNECT, "redirect_uri": bad}, headers=auth(owner))
+        assert r.status_code == 422
 
 
 def test_meta_rejection_is_reported_without_leaking_the_secret(client, owner, fake_graph):

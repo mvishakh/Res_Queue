@@ -34,6 +34,8 @@ declare global {
 export interface SignupResult {
   code?: string
   access_token?: string
+  /** Meta's SDK channel address the code is tied to; the server must repeat it. */
+  redirect_uri?: string
   waba_id?: string
   phone_number_id?: string
 }
@@ -86,6 +88,20 @@ export function isSdkReady(): boolean {
   return sdkReady !== null
 }
 
+/** "https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46" from the dialog's channel_url. */
+function sdkChannel(url: unknown): string | undefined {
+  try {
+    const channel = new URL(String(url), window.location.href).searchParams.get('channel_url')
+    if (!channel) return undefined
+    const parsed = new URL(channel)
+    const version = parsed.searchParams.get('version')
+    if (parsed.origin !== 'https://staticxx.facebook.com' || parsed.pathname !== '/x/connect/xd_arbiter/' || !version) return undefined
+    return `${parsed.origin}${parsed.pathname}?version=${version}`
+  } catch {
+    return undefined
+  }
+}
+
 export interface SignupSession {
   result: Promise<SignupResult>
   /** Stop waiting (e.g. the pop-up was blocked or closed without finishing). */
@@ -114,7 +130,7 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
       const finish = (withoutIds = false) => {
         if (credential && (ids?.phone_number_id || withoutIds) && !done) {
           stop()
-          resolve({ ...credential, ...ids })
+          resolve({ ...credential, ...ids, ...(sdkRedirect ? { redirect_uri: sdkRedirect } : {}) })
         }
       }
       const onMessage = (event: MessageEvent) => {
@@ -152,7 +168,9 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
       // shows a clear error instead of waiting forever.
       const realOpen = window.open
       let popup: Window | null | undefined
+      let sdkRedirect: string | undefined
       window.open = function (this: Window, ...args: Parameters<typeof window.open>) {
+        sdkRedirect = sdkChannel(args[0])
         popup = realOpen.apply(window, args)
         return popup
       } as typeof window.open
@@ -175,6 +193,9 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
           config_id: configId,
           // Meta's current Embedded Signup example. The old `sessionInfoVersion: '3'` was retired
           // by Meta (15 Oct 2026) and stopped the account details from being posted.
+          // Embedded Signup only supports the code flow ("response_type=token is not supported").
+          response_type: 'code',
+          override_default_response_type: true,
           extras: { setup: {} },
         },
         )

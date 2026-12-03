@@ -41,6 +41,8 @@ from app.services.common import db_now, lock_restaurant, log_activity
 logger = logging.getLogger(__name__)
 GRAPH = "https://graph.facebook.com"
 _META_ID = re.compile(r"^\d{5,32}$")
+SDK_REDIRECT_DEFAULT = "https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46"
+_SDK_REDIRECT = re.compile(r"^https://staticxx\.facebook\.com/x/connect/xd_arbiter/\?version=\d{1,4}$")
 
 
 class SignupConfigOut(BaseModel):
@@ -60,6 +62,9 @@ class ConnectIn(BaseModel):
 
     code: str | None = Field(default=None, min_length=10, max_length=2048)
     access_token: str | None = Field(default=None, min_length=20, max_length=4096, repr=False)
+    # The redirect address Meta's JavaScript SDK tied the code to (its xd_arbiter channel).
+    # Meta requires the exchange to repeat it exactly. Only Meta's own address is accepted.
+    redirect_uri: str | None = Field(default=None, max_length=300)
     waba_id: str | None = None
     phone_number_id: str | None = None
 
@@ -71,6 +76,15 @@ class ConnectIn(BaseModel):
         v = v.strip()
         if not _META_ID.fullmatch(v):
             raise ValueError("Invalid Meta id")
+        return v
+
+    @field_validator("redirect_uri")
+    @classmethod
+    def sdk_redirect(cls, v: str | None) -> str | None:
+        if not v:
+            return None
+        if not _SDK_REDIRECT.fullmatch(v):
+            raise ValueError("Unexpected redirect address")
         return v
 
     @model_validator(mode="after")
@@ -142,21 +156,25 @@ def _graph(method: str, path: str, *, token: str | None = None, params: dict | N
 _REDIRECT_URI_MISMATCH = 36008
 
 
-def _exchange_code(code: str) -> str:
+def _exchange_code(code: str, sdk_redirect_uri: str | None = None) -> str:
     """Exchange the sign-up code for the business token.
 
-    Codes from the JavaScript SDK are normally exchanged without a redirect_uri. Some apps get
-    "Error validating verification code … redirect_uri" (subcode 36008) instead; then retry once
-    with our site address, which is what the owner lists under Valid OAuth Redirect URIs."""
+    Meta ties a code to the redirect_uri of the dialog that issued it. FB.login's popup uses the
+    SDK's own channel, https://staticxx.facebook.com/x/connect/xd_arbiter/?version=N, so that is
+    tried first. On "Error validating verification code … redirect_uri" (subcode 36008) the
+    other forms are tried: no redirect_uri, then our site address."""
     s = get_settings()
     params = {"client_id": s.meta_app_id, "client_secret": s.whatsapp_app_secret, "code": code}
-    try:
-        body = _graph("GET", "oauth/access_token", params=params)
-    except MetaRejected as exc:
-        if exc.subcode != _REDIRECT_URI_MISMATCH:
-            raise
-        logger.info("Meta code exchange needs a redirect_uri; retrying with the site address")
-        body = _graph("GET", "oauth/access_token", params={**params, "redirect_uri": s.public_app_url.rstrip("/") + "/"})
+    candidates: list[str | None] = [sdk_redirect_uri or SDK_REDIRECT_DEFAULT, None, s.public_app_url.rstrip("/") + "/"]
+    body: dict = {}
+    for i, redirect in enumerate(candidates):
+        try:
+            body = _graph("GET", "oauth/access_token", params={**params, **({"redirect_uri": redirect} if redirect else {})})
+            break
+        except MetaRejected as exc:
+            if exc.subcode != _REDIRECT_URI_MISMATCH or i == len(candidates) - 1:
+                raise
+            logger.info("Meta code exchange: redirect_uri form %d rejected (36008), trying the next", i)
     token = body.get("access_token")
     if not token:
         raise ValidationFailed("Meta did not return an access token for this sign-up")
@@ -251,7 +269,7 @@ def connect(db: Session, ctx: StaffContext, data: ConnectIn) -> WhatsAppIntegrat
 
     if data.phone_number_id:
         ensure_number_is_free(data.phone_number_id)  # before spending the one-time code
-    token = _exchange_code(data.code) if data.code else _accept_browser_token(data.access_token or "")
+    token = _exchange_code(data.code, data.redirect_uri) if data.code else _accept_browser_token(data.access_token or "")
     if data.waba_id and data.phone_number_id:
         waba_id, phone = data.waba_id, _find_phone(token, data.waba_id, data.phone_number_id)
     else:

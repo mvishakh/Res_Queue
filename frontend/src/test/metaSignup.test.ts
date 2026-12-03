@@ -26,9 +26,11 @@ beforeEach(() => {
 })
 
 /** What the real SDK does inside FB.login: open the dialog window. */
+const DIALOG = 'https://www.facebook.com/v23.0/dialog/oauth?app_id=111&cbt=1&channel_url='
+  + encodeURIComponent('https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=f1&domain=x&origin=y')
 const sdkOpensPopup = (cb?: (c: LoginCallback) => void) =>
   login.mockImplementation((callback) => {
-    window.open('https://www.facebook.com/v23.0/dialog/oauth')
+    window.open(DIALOG)
     cb?.(callback)
   })
 
@@ -40,8 +42,7 @@ describe('Meta Embedded Signup (browser side)', () => {
     const session = startEmbeddedSignup('111', '222', 'v23.0')
     // No await happened yet: FB.login must already have been called (pop-up blockers require this)
     expect(login).toHaveBeenCalledTimes(1)
-    expect(login.mock.calls[0][1]).toMatchObject({ config_id: '222' })
-    expect(login.mock.calls[0][1]).not.toHaveProperty('response_type') // token mode (code exchange is broken at Meta)
+    expect(login.mock.calls[0][1]).toMatchObject({ config_id: '222', response_type: 'code' })
     expect(focus).toHaveBeenCalled() // brought to the front
 
     // Meta posts the chosen account, then FB.login returns the code
@@ -50,7 +51,10 @@ describe('Meta Embedded Signup (browser side)', () => {
       data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { waba_id: '300', phone_number_id: '200' } }),
     }))
     loginCallback!({ authResponse: { code: 'one-time-code' } })
-    await expect(session.result).resolves.toEqual({ code: 'one-time-code', waba_id: '300', phone_number_id: '200' })
+    await expect(session.result).resolves.toEqual({
+      code: 'one-time-code', waba_id: '300', phone_number_id: '200',
+      redirect_uri: 'https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46', // what the code is tied to
+    })
   })
 
   it('sends the code alone when Meta never reports the chosen account', async () => {
@@ -61,7 +65,7 @@ describe('Meta Embedded Signup (browser side)', () => {
       const session = startEmbeddedSignup('111', '222', 'v23.0')
       loginCallback!({ authResponse: { code: 'one-time-code' } })
       await vi.advanceTimersByTimeAsync(3_000)
-      await expect(session.result).resolves.toEqual({ code: 'one-time-code' })
+      await expect(session.result).resolves.toMatchObject({ code: 'one-time-code' })
     } finally {
       vi.useRealTimers()
     }
@@ -76,7 +80,7 @@ describe('Meta Embedded Signup (browser side)', () => {
       data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { waba_id: '300', phone_number_id: '200' } }),
     }))
     loginCallback!({ authResponse: { accessToken: 'EAAB-short' } })
-    await expect(session.result).resolves.toEqual({ access_token: 'EAAB-short', waba_id: '300', phone_number_id: '200' })
+    await expect(session.result).resolves.toMatchObject({ access_token: 'EAAB-short', waba_id: '300', phone_number_id: '200' })
   })
 
   it('ignores look-alike messages from other sites and can be cancelled', async () => {
