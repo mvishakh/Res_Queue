@@ -7,7 +7,10 @@ Flow (see docs/WHATSAPP_INTEGRATION.md → "Per-restaurant connection"):
    picks or creates a WhatsApp Business Account and phone number.
 2. Meta returns a short-lived authorization `code` to FB.login, and posts the chosen
    `waba_id` and `phone_number_id` to the page (message event "WA_EMBEDDED_SIGNUP").
-3. The browser sends {code, waba_id, phone_number_id} to POST /api/settings/whatsapp/connect.
+   That message does not always arrive; then only the code is sent.
+3. The browser sends {code, waba_id?, phone_number_id?} to POST /api/settings/whatsapp/connect.
+   Without the ids, the server asks Meta which WABA the owner shared (debug_token
+   granular scopes) and uses its phone number, if exactly one was shared.
 4. Server (this module): exchange the code for an access token with our app id + secret,
    confirm the phone number belongs to that WABA, subscribe our app to the WABA's webhooks,
    then store the token *encrypted* and mark the integration CONNECTED.
@@ -52,12 +55,14 @@ class SignupConfigOut(BaseModel):
 
 class ConnectIn(BaseModel):
     code: str = Field(min_length=10, max_length=2048)
-    waba_id: str
-    phone_number_id: str
+    waba_id: str | None = None
+    phone_number_id: str | None = None
 
     @field_validator("waba_id", "phone_number_id")
     @classmethod
-    def meta_id(cls, v: str) -> str:
+    def meta_id(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
         v = v.strip()
         if not _META_ID.fullmatch(v):
             raise ValueError("Invalid Meta id")
@@ -135,6 +140,37 @@ def _find_phone(token: str, waba_id: str, phone_number_id: str) -> dict:
     raise ValidationFailed("That phone number does not belong to the selected WhatsApp Business Account")
 
 
+def _shared_wabas(token: str) -> list[str]:
+    """WhatsApp Business Accounts the owner granted us during sign-up (from the token's scopes)."""
+    s = get_settings()
+    body = _graph("GET", "debug_token", params={
+        "input_token": token, "access_token": f"{s.meta_app_id}|{s.whatsapp_app_secret}",
+    })
+    ids: list[str] = []
+    for scope in (body.get("data") or {}).get("granular_scopes") or []:
+        if scope.get("scope") in ("whatsapp_business_management", "whatsapp_business_messaging"):
+            ids += [str(i) for i in scope.get("target_ids") or [] if str(i) not in ids]
+    return ids
+
+
+def _discover_phone(token: str, waba_id: str | None) -> tuple[str, dict]:
+    """Used when the browser did not receive the chosen ids: find the one shared number."""
+    wabas = [waba_id] if waba_id else _shared_wabas(token)
+    if not wabas:
+        raise ValidationFailed("Meta did not share a WhatsApp Business Account. Connect again and select your business account.")
+    found: list[tuple[str, dict]] = []
+    for waba in wabas:
+        body = _graph("GET", f"{waba}/phone_numbers", token=token,
+                      params={"fields": "id,display_phone_number,verified_name"})
+        found += [(waba, phone) for phone in body.get("data", []) if phone.get("id")]
+    if not found:
+        raise ValidationFailed("The WhatsApp Business Account you shared has no phone number yet. "
+                               "Connect again and add a phone number in Meta's window.")
+    if len(found) > 1:
+        raise ValidationFailed("More than one WhatsApp number was shared. Connect again and select only one number.")
+    return found[0]
+
+
 # ---------------------------------------------------------------------------
 # Connect / disconnect (owner only — enforced by the route)
 # ---------------------------------------------------------------------------
@@ -146,22 +182,33 @@ def connect(db: Session, ctx: StaffContext, data: ConnectIn) -> WhatsAppIntegrat
         raise ServiceUnavailable("WhatsApp Embedded Signup is not configured on the server: " + ", ".join(config.missing))
 
     lock_restaurant(db, ctx.restaurant_id)
-    other = db.scalar(
-        select(WhatsAppIntegration.restaurant_id).where(
-            WhatsAppIntegration.phone_number_id == data.phone_number_id,
-            WhatsAppIntegration.restaurant_id != ctx.restaurant_id,
-        )
-    )
-    if other is not None:
-        raise ConflictError("This WhatsApp number is already connected to another restaurant")
 
+    def ensure_number_is_free(phone_number_id: str) -> None:
+        other = db.scalar(
+            select(WhatsAppIntegration.restaurant_id).where(
+                WhatsAppIntegration.phone_number_id == phone_number_id,
+                WhatsAppIntegration.restaurant_id != ctx.restaurant_id,
+            )
+        )
+        if other is not None:
+            raise ConflictError("This WhatsApp number is already connected to another restaurant")
+
+    if data.phone_number_id:
+        ensure_number_is_free(data.phone_number_id)  # before spending the one-time code
     token = _exchange_code(data.code)
-    phone = _find_phone(token, data.waba_id, data.phone_number_id)
-    _graph("POST", f"{data.waba_id}/subscribed_apps", token=token)  # deliver this WABA's webhooks to us
+    if data.waba_id and data.phone_number_id:
+        waba_id, phone = data.waba_id, _find_phone(token, data.waba_id, data.phone_number_id)
+    else:
+        waba_id, phone = _discover_phone(token, data.waba_id)
+    phone_number_id = str(phone["id"])
+    if not _META_ID.fullmatch(waba_id) or not _META_ID.fullmatch(phone_number_id):
+        raise ValidationFailed("Meta returned an unexpected account id")
+    ensure_number_is_free(phone_number_id)
+    _graph("POST", f"{waba_id}/subscribed_apps", token=token)  # deliver this WABA's webhooks to us
 
     integration = db.get(WhatsAppIntegration, ctx.restaurant_id) or WhatsAppIntegration(restaurant_id=ctx.restaurant_id)
-    integration.waba_id = data.waba_id
-    integration.phone_number_id = data.phone_number_id
+    integration.waba_id = waba_id
+    integration.phone_number_id = phone_number_id
     integration.display_phone_number = (phone.get("display_phone_number") or "")[:32] or None
     integration.verified_name = (phone.get("verified_name") or "")[:255] or None
     integration.encrypted_access_token = encrypt_secret(token)
@@ -172,7 +219,7 @@ def connect(db: Session, ctx: StaffContext, data: ConnectIn) -> WhatsAppIntegrat
     log_activity(
         db, restaurant_id=ctx.restaurant_id, action="WHATSAPP_CONNECTED", entity_type="whatsapp_integration",
         actor_id=ctx.staff_id,
-        details={"waba_id": data.waba_id, "phone": integration.display_phone_number, "name": integration.verified_name},
+        details={"waba_id": waba_id, "phone": integration.display_phone_number, "name": integration.verified_name},
     )
     db.commit()
     return integration

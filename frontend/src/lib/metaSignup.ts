@@ -5,6 +5,8 @@
  * Meta and picks (or creates) a WhatsApp Business Account and phone number. We receive:
  *   - a short-lived authorization `code` (from FB.login), and
  *   - the chosen `waba_id` and `phone_number_id` (from a window message posted by Meta).
+ *     That message does not always arrive; then only the code is sent and the server asks
+ *     Meta which account was shared.
  * Both go to our server, which exchanges the code for a token. No token ever touches the browser.
  *
  * Pop-up blockers only allow a window opened *directly* inside the click. So the SDK is
@@ -26,8 +28,8 @@ declare global {
 
 export interface SignupResult {
   code: string
-  waba_id: string
-  phone_number_id: string
+  waba_id?: string
+  phone_number_id?: string
 }
 
 const SDK_SRC = 'https://connect.facebook.net/en_US/sdk.js'
@@ -94,7 +96,7 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
   const run = (FB: FacebookSdk) =>
     new Promise<SignupResult>((resolve, reject) => {
       let code: string | null = null
-      let ids: { waba_id: string; phone_number_id: string } | null = null
+      let ids: { waba_id?: string; phone_number_id?: string } | null = null
       let done = false
       const stop = (error?: Error) => {
         if (done) return
@@ -103,8 +105,8 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
         if (error) reject(error)
       }
       cancel = () => stop(new Error('WhatsApp sign-up was cancelled.'))
-      const finish = () => {
-        if (code && ids && !done) {
+      const finish = (withoutIds = false) => {
+        if (code && (ids?.phone_number_id || withoutIds) && !done) {
           stop()
           resolve({ code, ...ids })
         }
@@ -125,12 +127,16 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
           return
         }
         if (data?.type !== 'WA_EMBEDDED_SIGNUP') return
+        console.info('[Smart Queue] Meta sign-up event:', data.event, data.data ? Object.keys(data.data) : [])
         if (data.event === 'CANCEL' || data.event === 'ERROR') {
           stop(new Error(data.event === 'CANCEL' ? 'WhatsApp sign-up was cancelled.' : 'Meta reported an error during sign-up.'))
           return
         }
-        if (data.data?.waba_id && data.data?.phone_number_id) {
-          ids = { waba_id: String(data.data.waba_id), phone_number_id: String(data.data.phone_number_id) }
+        if (data.data?.waba_id) {
+          ids = {
+            waba_id: String(data.data.waba_id),
+            ...(data.data.phone_number_id ? { phone_number_id: String(data.data.phone_number_id) } : {}),
+          }
           finish()
         }
       }
@@ -154,10 +160,9 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
           }
           code = c
           finish()
-          // The account details normally arrive just before or after; give up if they never do.
-          window.setTimeout(() => {
-            if (!ids) stop(new Error('Meta did not report which WhatsApp number was chosen. Please try again.'))
-          }, 15_000)
+          // The account details normally arrive just before or after. If they don't, send the
+          // code alone: the server asks Meta which account and number were shared.
+          window.setTimeout(() => finish(true), 3_000)
         },
         {
           config_id: configId,

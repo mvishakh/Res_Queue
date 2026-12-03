@@ -132,7 +132,7 @@ def test_credentials_repr_hides_the_token():
 @pytest.fixture
 def fake_graph(monkeypatch):
     """A fake Graph API. `state` controls answers; `calls` records (method, path, query, auth)."""
-    state = {"phones": [{"id": "200000000001", "display_phone_number": "+91 98765 43210", "verified_name": "Spice Garden"}]}
+    state = {"shared_wabas": ["300000000001"], "phones": [{"id": "200000000001", "display_phone_number": "+91 98765 43210", "verified_name": "Spice Garden"}]}
     calls = []
 
     def handler(request: httpx.Request):
@@ -142,6 +142,9 @@ def fake_graph(monkeypatch):
             if request.url.params.get("code") == "bad-code-xxxx":
                 return httpx.Response(400, json={"error": {"message": "Invalid verification code format.", "code": 100}})
             return httpx.Response(200, json={"access_token": "EAAG-new-business-token", "token_type": "bearer"})
+        if path == "debug_token":
+            scopes = [{"scope": "whatsapp_business_management", "target_ids": state["shared_wabas"]}]
+            return httpx.Response(200, json={"data": {"granular_scopes": scopes}})
         if path.endswith("/phone_numbers"):
             return httpx.Response(200, json={"data": state["phones"]})
         if path.endswith("/subscribed_apps"):
@@ -168,6 +171,39 @@ def test_owner_connects_with_embedded_signup(client, db, restaurant, owner, fake
     # code exchanged with our app id + secret; then phone verified and webhooks subscribed with the new token
     assert calls[0][1] == "oauth/access_token" and calls[0][2]["client_id"] == get_settings().meta_app_id
     assert ("POST", "300000000001/subscribed_apps", {}, "Bearer EAAG-new-business-token") in calls
+
+
+def test_connects_when_meta_does_not_report_the_chosen_ids(client, db, restaurant, owner, fake_graph):
+    """Meta's window message with the ids sometimes never arrives: the server finds the shared number."""
+    _, calls = fake_graph
+    r = client.post("/api/settings/whatsapp/connect", json={"code": CONNECT["code"]}, headers=auth(owner))
+    assert r.status_code == 200, r.text
+    assert r.json()["connection"]["phone_number_id"] == "200000000001"
+    integration = db.get(WhatsAppIntegration, restaurant.id)
+    assert integration.waba_id == "300000000001" and integration.phone_number_id == "200000000001"
+    debug = next(c for c in calls if c[1] == "debug_token")
+    assert debug[2]["input_token"] == "EAAG-new-business-token"
+    assert "test-app-secret" not in r.text
+    assert ("POST", "300000000001/subscribed_apps", {}, "Bearer EAAG-new-business-token") in calls
+
+
+def test_discovery_needs_exactly_one_shared_number(client, owner, fake_graph):
+    state, _ = fake_graph
+    state["phones"] = []
+    r = client.post("/api/settings/whatsapp/connect", json={"code": CONNECT["code"]}, headers=auth(owner))
+    assert r.status_code == 422 and "no phone number" in r.json()["error"]["message"]
+    state["phones"] = [{"id": "200000000001"}, {"id": "200000000002"}]
+    r = client.post("/api/settings/whatsapp/connect", json={"code": CONNECT["code"]}, headers=auth(owner))
+    assert r.status_code == 422 and "More than one" in r.json()["error"]["message"]
+    state["shared_wabas"] = []
+    r = client.post("/api/settings/whatsapp/connect", json={"code": CONNECT["code"]}, headers=auth(owner))
+    assert r.status_code == 422 and "did not share" in r.json()["error"]["message"]
+
+
+def test_discovered_number_cannot_belong_to_another_restaurant(client, db, owner, fake_graph):
+    connect_directly(db, make_restaurant(db, name="Elsewhere"), CONNECT["phone_number_id"], TOKEN_B)
+    r = client.post("/api/settings/whatsapp/connect", json={"code": CONNECT["code"]}, headers=auth(owner))
+    assert r.status_code == 409
 
 
 def test_phone_must_belong_to_the_chosen_business_account(client, owner, fake_graph):

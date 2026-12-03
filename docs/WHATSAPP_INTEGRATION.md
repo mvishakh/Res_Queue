@@ -39,6 +39,8 @@ If Meta answers a send with an authentication error (HTTP 401, or code 190/102/1
 2. **Meta popup:** the owner signs in to Meta, picks or creates a business portfolio, WABA and phone number.
 3. **Browser receives:** an authorization `code` from `FB.login`, and `waba_id` + `phone_number_id` in a `WA_EMBEDDED_SIGNUP` message event. The page only accepts these events from `facebook.com` origins.
 4. **Browser → server:** `POST /api/settings/whatsapp/connect {code, waba_id, phone_number_id}` (owner only).
+   - If the `WA_EMBEDDED_SIGNUP` message never arrives (seen in practice), the browser waits 3 s and sends the `code` alone. The server then reads the WABAs the owner shared from `GET /debug_token` (`granular_scopes` → `target_ids` for `whatsapp_business_management`) and uses the phone number if **exactly one** was shared. Zero or several numbers → a clear error asking the owner to connect again.
+   - A pop-up that the browser blocks (or that Meta never opens) fails immediately with a clear message instead of waiting.
 5. **Server:**
    - exchange the code: `GET /{version}/oauth/access_token?client_id=META_APP_ID&client_secret=WHATSAPP_APP_SECRET&code=…` → business token;
    - verify: `GET /{waba_id}/phone_numbers` with that token must list the phone number id (gives display number and verified name);

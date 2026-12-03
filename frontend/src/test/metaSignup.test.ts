@@ -52,6 +52,20 @@ describe('Meta Embedded Signup (browser side)', () => {
     await expect(session.result).resolves.toEqual({ code: 'one-time-code', waba_id: '300', phone_number_id: '200' })
   })
 
+  it('sends the code alone when Meta never reports the chosen account', async () => {
+    vi.useFakeTimers()
+    try {
+      let loginCallback: LoginCallback | null = null
+      sdkOpensPopup((cb) => { loginCallback = cb })
+      const session = startEmbeddedSignup('111', '222', 'v23.0')
+      loginCallback!({ authResponse: { code: 'one-time-code' } })
+      await vi.advanceTimersByTimeAsync(3_000)
+      await expect(session.result).resolves.toEqual({ code: 'one-time-code' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('ignores look-alike messages from other sites and can be cancelled', async () => {
     sdkOpensPopup()
     const session = startEmbeddedSignup('111', '222', 'v23.0')
