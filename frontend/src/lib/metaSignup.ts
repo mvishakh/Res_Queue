@@ -7,7 +7,12 @@
  *   - the chosen `waba_id` and `phone_number_id` (from a window message posted by Meta).
  *     That message does not always arrive; then only the code is sent and the server asks
  *     Meta which account was shared.
- * Both go to our server, which exchanges the code for a token. No token ever touches the browser.
+ * Both go to our server, which exchanges the code for a token.
+ *
+ * Meta's code exchange currently fails for many apps ("Error validating verification code",
+ * subcode 36008), so we ask FB.login for a short-lived access token instead. It is held only in
+ * memory, sent once over HTTPS to our server (which verifies it belongs to our app and swaps it
+ * for a long-lived one, stored encrypted), and never displayed or stored in the browser.
  *
  * Pop-up blockers only allow a window opened *directly* inside the click. So the SDK is
  * preloaded when the settings page opens (`preloadSdk`), and `startEmbeddedSignup` calls
@@ -16,7 +21,7 @@
 
 interface FacebookSdk {
   init(options: { appId: string; autoLogAppEvents: boolean; xfbml: boolean; version: string }): void
-  login(callback: (response: { authResponse?: { code?: string } | null; status?: string }) => void, options: Record<string, unknown>): void
+  login(callback: (response: { authResponse?: { code?: string; accessToken?: string } | null; status?: string }) => void, options: Record<string, unknown>): void
 }
 
 declare global {
@@ -27,7 +32,8 @@ declare global {
 }
 
 export interface SignupResult {
-  code: string
+  code?: string
+  access_token?: string
   waba_id?: string
   phone_number_id?: string
 }
@@ -95,7 +101,7 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
 
   const run = (FB: FacebookSdk) =>
     new Promise<SignupResult>((resolve, reject) => {
-      let code: string | null = null
+      let credential: { code: string } | { access_token: string } | null = null
       let ids: { waba_id?: string; phone_number_id?: string } | null = null
       let done = false
       const stop = (error?: Error) => {
@@ -106,9 +112,9 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
       }
       cancel = () => stop(new Error('WhatsApp sign-up was cancelled.'))
       const finish = (withoutIds = false) => {
-        if (code && (ids?.phone_number_id || withoutIds) && !done) {
+        if (credential && (ids?.phone_number_id || withoutIds) && !done) {
           stop()
-          resolve({ code, ...ids })
+          resolve({ ...credential, ...ids })
         }
       }
       const onMessage = (event: MessageEvent) => {
@@ -153,12 +159,13 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
       try {
         FB.login(
         (response) => {
-          const c = response.authResponse?.code
-          if (!c) {
+          const auth = response.authResponse
+          if (auth?.code) credential = { code: auth.code }
+          else if (auth?.accessToken) credential = { access_token: auth.accessToken }
+          else {
             stop(new Error('WhatsApp sign-up was not completed.'))
             return
           }
-          code = c
           finish()
           // The account details normally arrive just before or after. If they don't, send the
           // code alone: the server asks Meta which account and number were shared.
@@ -166,8 +173,6 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
         },
         {
           config_id: configId,
-          response_type: 'code',
-          override_default_response_type: true,
           // Meta's current Embedded Signup example. The old `sessionInfoVersion: '3'` was retired
           // by Meta (15 Oct 2026) and stopped the account details from being posted.
           extras: { setup: {} },

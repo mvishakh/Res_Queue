@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime
 
 import httpx
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -54,7 +54,12 @@ class SignupConfigOut(BaseModel):
 
 
 class ConnectIn(BaseModel):
-    code: str = Field(min_length=10, max_length=2048)
+    """Either the sign-up `code` (exchanged server-side), or — when Meta's code exchange fails —
+    the short-lived `access_token` FB.login returned, which the server verifies and swaps for a
+    long-lived one. The token is never shown, stored as given, or logged."""
+
+    code: str | None = Field(default=None, min_length=10, max_length=2048)
+    access_token: str | None = Field(default=None, min_length=20, max_length=4096, repr=False)
     waba_id: str | None = None
     phone_number_id: str | None = None
 
@@ -67,6 +72,12 @@ class ConnectIn(BaseModel):
         if not _META_ID.fullmatch(v):
             raise ValueError("Invalid Meta id")
         return v
+
+    @model_validator(mode="after")
+    def one_credential(self) -> "ConnectIn":
+        if bool(self.code) == bool(self.access_token):
+            raise ValueError("Send either the sign-up code or the access token")
+        return self
 
 
 def signup_config() -> SignupConfigOut:
@@ -161,14 +172,38 @@ def _find_phone(token: str, waba_id: str, phone_number_id: str) -> dict:
     raise ValidationFailed("That phone number does not belong to the selected WhatsApp Business Account")
 
 
-def _shared_wabas(token: str) -> list[str]:
-    """WhatsApp Business Accounts the owner granted us during sign-up (from the token's scopes)."""
+def _debug_token(token: str) -> dict:
     s = get_settings()
     body = _graph("GET", "debug_token", params={
         "input_token": token, "access_token": f"{s.meta_app_id}|{s.whatsapp_app_secret}",
     })
+    return body.get("data") or {}
+
+
+def _accept_browser_token(token: str) -> str:
+    """Verify a token FB.login gave the browser really is a valid token for *our* app (so nobody
+    can plant another app's token), then swap it for a long-lived one where Meta allows it."""
+    s = get_settings()
+    info = _debug_token(token)
+    if not info.get("is_valid") or str(info.get("app_id")) != str(s.meta_app_id):
+        raise ValidationFailed("Meta did not confirm this sign-in. Please connect again.")
+    if not info.get("expires_at"):
+        return token  # already non-expiring (e.g. a business system-user token)
+    try:
+        body = _graph("GET", "oauth/access_token", params={
+            "grant_type": "fb_exchange_token", "client_id": s.meta_app_id,
+            "client_secret": s.whatsapp_app_secret, "fb_exchange_token": token,
+        })
+    except MetaRejected:
+        logger.info("Meta would not extend the sign-up token; storing the token as issued")
+        return token
+    return body.get("access_token") or token
+
+
+def _shared_wabas(token: str) -> list[str]:
+    """WhatsApp Business Accounts the owner granted us during sign-up (from the token's scopes)."""
     ids: list[str] = []
-    for scope in (body.get("data") or {}).get("granular_scopes") or []:
+    for scope in _debug_token(token).get("granular_scopes") or []:
         if scope.get("scope") in ("whatsapp_business_management", "whatsapp_business_messaging"):
             ids += [str(i) for i in scope.get("target_ids") or [] if str(i) not in ids]
     return ids
@@ -216,7 +251,7 @@ def connect(db: Session, ctx: StaffContext, data: ConnectIn) -> WhatsAppIntegrat
 
     if data.phone_number_id:
         ensure_number_is_free(data.phone_number_id)  # before spending the one-time code
-    token = _exchange_code(data.code)
+    token = _exchange_code(data.code) if data.code else _accept_browser_token(data.access_token or "")
     if data.waba_id and data.phone_number_id:
         waba_id, phone = data.waba_id, _find_phone(token, data.waba_id, data.phone_number_id)
     else:

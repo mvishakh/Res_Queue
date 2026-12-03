@@ -138,6 +138,8 @@ def fake_graph(monkeypatch):
     def handler(request: httpx.Request):
         path = request.url.path.split("/", 2)[2]  # drop /v23.0/
         calls.append((request.method, path, dict(request.url.params), request.headers.get("authorization")))
+        if path == "oauth/access_token" and request.url.params.get("grant_type") == "fb_exchange_token":
+            return httpx.Response(200, json={"access_token": "EAAG-long-lived-token"})
         if path == "oauth/access_token":
             if request.url.params.get("code") == "needs-redirect-uri" and "redirect_uri" not in request.url.params:
                 return httpx.Response(400, json={"error": {"message": "Error validating verification code.", "code": 100, "error_subcode": 36008}})
@@ -146,7 +148,13 @@ def fake_graph(monkeypatch):
             return httpx.Response(200, json={"access_token": "EAAG-new-business-token", "token_type": "bearer"})
         if path == "debug_token":
             scopes = [{"scope": "whatsapp_business_management", "target_ids": state["shared_wabas"]}]
-            return httpx.Response(200, json={"data": {"granular_scopes": scopes}})
+            token = request.url.params.get("input_token")
+            info = {"granular_scopes": scopes, "is_valid": True, "app_id": get_settings().meta_app_id, "expires_at": 0}
+            if token == "EAAB-short-lived-browser-token":
+                info["expires_at"] = 1999999999
+            if token == "EAAX-token-of-another-app":
+                info["app_id"] = "999999999999"
+            return httpx.Response(200, json={"data": info})
         if path.endswith("/phone_numbers"):
             return httpx.Response(200, json={"data": state["phones"]})
         if path.endswith("/subscribed_apps"):
@@ -187,6 +195,27 @@ def test_connects_when_meta_does_not_report_the_chosen_ids(client, db, restauran
     assert debug[2]["input_token"] == "EAAG-new-business-token"
     assert "test-app-secret" not in r.text
     assert ("POST", "300000000001/subscribed_apps", {}, "Bearer EAAG-new-business-token") in calls
+
+
+def test_connects_with_the_browser_token_when_code_exchange_fails(client, db, restaurant, owner, fake_graph):
+    _, calls = fake_graph
+    r = client.post("/api/settings/whatsapp/connect", json={"access_token": "EAAB-short-lived-browser-token"}, headers=auth(owner))
+    assert r.status_code == 200, r.text
+    assert "EAAB-short-lived-browser-token" not in r.text and "EAAG-long-lived-token" not in r.text
+    integration = db.get(WhatsAppIntegration, restaurant.id)
+    assert decrypt_secret(integration.encrypted_access_token) == "EAAG-long-lived-token"
+    assert integration.phone_number_id == "200000000001"
+    assert not any(c[1] == "oauth/access_token" and "code" in c[2] for c in calls)  # no code exchange
+
+
+def test_browser_token_must_belong_to_our_app(client, owner, fake_graph):
+    r = client.post("/api/settings/whatsapp/connect", json={"access_token": "EAAX-token-of-another-app"}, headers=auth(owner))
+    assert r.status_code == 422 and "did not confirm" in r.json()["error"]["message"]
+
+
+def test_connect_needs_exactly_one_credential(client, owner, fake_graph):
+    for body in ({}, {"code": CONNECT["code"], "access_token": "EAAB-short-lived-browser-token"}):
+        assert client.post("/api/settings/whatsapp/connect", json=body, headers=auth(owner)).status_code == 422
 
 
 def test_discovery_needs_exactly_one_shared_number(client, owner, fake_graph):

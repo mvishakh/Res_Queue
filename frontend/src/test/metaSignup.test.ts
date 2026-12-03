@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isSdkReady, preloadSdk, startEmbeddedSignup } from '../lib/metaSignup'
 
-type LoginCallback = (response: { authResponse?: { code?: string } | null }) => void
+type LoginCallback = (response: { authResponse?: { code?: string; accessToken?: string } | null }) => void
 
 // The SDK is loaded once per page, so every test shares one fake FB object.
 const login = vi.fn<(cb: LoginCallback, options: Record<string, unknown>) => void>()
@@ -40,7 +40,8 @@ describe('Meta Embedded Signup (browser side)', () => {
     const session = startEmbeddedSignup('111', '222', 'v23.0')
     // No await happened yet: FB.login must already have been called (pop-up blockers require this)
     expect(login).toHaveBeenCalledTimes(1)
-    expect(login.mock.calls[0][1]).toMatchObject({ config_id: '222', response_type: 'code' })
+    expect(login.mock.calls[0][1]).toMatchObject({ config_id: '222' })
+    expect(login.mock.calls[0][1]).not.toHaveProperty('response_type') // token mode (code exchange is broken at Meta)
     expect(focus).toHaveBeenCalled() // brought to the front
 
     // Meta posts the chosen account, then FB.login returns the code
@@ -64,6 +65,18 @@ describe('Meta Embedded Signup (browser side)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('sends the short-lived token when Meta returns a token instead of a code', async () => {
+    let loginCallback: LoginCallback | null = null
+    sdkOpensPopup((cb) => { loginCallback = cb })
+    const session = startEmbeddedSignup('111', '222', 'v23.0')
+    window.dispatchEvent(new MessageEvent('message', {
+      origin: 'https://www.facebook.com',
+      data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { waba_id: '300', phone_number_id: '200' } }),
+    }))
+    loginCallback!({ authResponse: { accessToken: 'EAAB-short' } })
+    await expect(session.result).resolves.toEqual({ access_token: 'EAAB-short', waba_id: '300', phone_number_id: '200' })
   })
 
   it('ignores look-alike messages from other sites and can be cancelled', async () => {
