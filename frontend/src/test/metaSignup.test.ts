@@ -26,8 +26,10 @@ beforeEach(() => {
 })
 
 /** What the real SDK does inside FB.login: open the dialog window. */
+const SDK_REDIRECT = 'https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=f1&domain=x&origin=y&relation=opener&frame=f2'
 const DIALOG = 'https://www.facebook.com/v23.0/dialog/oauth?app_id=111&cbt=1&channel_url='
-  + encodeURIComponent('https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=f1&domain=x&origin=y')
+  + encodeURIComponent('https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=f0')
+  + '&redirect_uri=' + encodeURIComponent(SDK_REDIRECT)
 const sdkOpensPopup = (cb?: (c: LoginCallback) => void) =>
   login.mockImplementation((callback) => {
     window.open(DIALOG)
@@ -53,7 +55,7 @@ describe('Meta Embedded Signup (browser side)', () => {
     loginCallback!({ authResponse: { code: 'one-time-code' } })
     await expect(session.result).resolves.toEqual({
       code: 'one-time-code', waba_id: '300', phone_number_id: '200',
-      redirect_uri: 'https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46', // what the code is tied to
+      redirect_uri: SDK_REDIRECT, // exactly what the code is tied to, fragment included
     })
   })
 

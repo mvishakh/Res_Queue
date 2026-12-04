@@ -42,7 +42,9 @@ logger = logging.getLogger(__name__)
 GRAPH = "https://graph.facebook.com"
 _META_ID = re.compile(r"^\d{5,32}$")
 SDK_REDIRECT_DEFAULT = "https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46"
-_SDK_REDIRECT = re.compile(r"^https://staticxx\.facebook\.com/x/connect/xd_arbiter/\?version=\d{1,4}$")
+# Meta's SDK channel, optionally with the fragment the SDK adds (#cb=…&domain=…&origin=…&frame=…).
+# Meta requires the exact value the dialog used, fragment included.
+_SDK_REDIRECT = re.compile(r"^https://staticxx\.facebook\.com/x/connect/xd_arbiter/\?version=\d{1,4}(#[A-Za-z0-9_.~%&=+-]{0,700})?$")
 
 
 class SignupConfigOut(BaseModel):
@@ -64,7 +66,7 @@ class ConnectIn(BaseModel):
     access_token: str | None = Field(default=None, min_length=20, max_length=4096, repr=False)
     # The redirect address Meta's JavaScript SDK tied the code to (its xd_arbiter channel).
     # Meta requires the exchange to repeat it exactly. Only Meta's own address is accepted.
-    redirect_uri: str | None = Field(default=None, max_length=300)
+    redirect_uri: str | None = Field(default=None, max_length=800)
     waba_id: str | None = None
     phone_number_id: str | None = None
 
@@ -163,13 +165,16 @@ _URL_NOT_IN_APP_DOMAINS = 191  # "Can't load URL: the domain of this URL isn't i
 def _exchange_code(code: str, sdk_redirect_uri: str | None = None) -> str:
     """Exchange the sign-up code for the business token.
 
-    Meta ties a code to the redirect_uri of the dialog that issued it. FB.login's popup uses the
-    SDK's own channel, https://staticxx.facebook.com/x/connect/xd_arbiter/?version=N, so that is
-    tried first. On "Error validating verification code … redirect_uri" (subcode 36008) the
-    other forms are tried: no redirect_uri, then our site address."""
+    Meta ties a code to the redirect_uri of the dialog that issued it, byte-for-byte. FB.login's
+    popup uses the SDK's channel including its fragment
+    (https://staticxx.facebook.com/x/connect/xd_arbiter/?version=N#cb=…&frame=…), which the page
+    reads from the dialog URL and sends us; verified against Meta that only this exact value
+    works. Older forms remain as fallbacks on "Error validating verification code" (36008)."""
     s = get_settings()
     params = {"client_id": s.meta_app_id, "client_secret": s.whatsapp_app_secret, "code": code}
     candidates: list[str | None] = [sdk_redirect_uri or SDK_REDIRECT_DEFAULT, None, s.public_app_url.rstrip("/") + "/"]
+    if sdk_redirect_uri and "#" in sdk_redirect_uri:
+        candidates.insert(1, sdk_redirect_uri.split("#", 1)[0])
     body: dict = {}
     for i, redirect in enumerate(candidates):
         try:

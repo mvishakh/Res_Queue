@@ -88,15 +88,19 @@ export function isSdkReady(): boolean {
   return sdkReady !== null
 }
 
-/** "https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46" from the dialog's channel_url. */
-function sdkChannel(url: unknown): string | undefined {
+/**
+ * The exact redirect_uri of Meta's dialog, e.g.
+ * "https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=…&domain=…&origin=…&relation=opener&frame=…".
+ * Meta only accepts the code exchange with this value byte-for-byte, fragment included
+ * (verified against Meta: every shortened form fails with "Error validating verification code").
+ */
+function sdkRedirectUri(url: unknown): string | undefined {
   try {
-    const channel = new URL(String(url), window.location.href).searchParams.get('channel_url')
-    if (!channel) return undefined
-    const parsed = new URL(channel)
-    const version = parsed.searchParams.get('version')
-    if (parsed.origin !== 'https://staticxx.facebook.com' || parsed.pathname !== '/x/connect/xd_arbiter/' || !version) return undefined
-    return `${parsed.origin}${parsed.pathname}?version=${version}`
+    const redirect = new URL(String(url), window.location.href).searchParams.get('redirect_uri')
+    if (!redirect) return undefined
+    const parsed = new URL(redirect)
+    if (parsed.origin !== 'https://staticxx.facebook.com' || parsed.pathname !== '/x/connect/xd_arbiter/') return undefined
+    return redirect
   } catch {
     return undefined
   }
@@ -170,7 +174,7 @@ export function startEmbeddedSignup(appId: string, configId: string, graphVersio
       let popup: Window | null | undefined
       let sdkRedirect: string | undefined
       window.open = function (this: Window, ...args: Parameters<typeof window.open>) {
-        sdkRedirect = sdkChannel(args[0])
+        sdkRedirect = sdkRedirectUri(args[0]) ?? sdkRedirect
         popup = realOpen.apply(window, args)
         return popup
       } as typeof window.open

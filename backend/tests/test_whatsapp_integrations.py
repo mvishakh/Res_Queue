@@ -264,8 +264,17 @@ def test_code_exchange_tries_each_redirect_form_on_36008(client, owner, fake_gra
     assert tried == ["https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46", None, "https://queue.example.com/"]
 
 
+def test_full_sdk_redirect_with_fragment_is_used_exactly(client, owner, fake_graph):
+    _, calls = fake_graph
+    sdk = "https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=f1730f9719d30754a&domain=resq-smart-queue.vercel.app&is_canvas=false&origin=https%3A%2F%2Fresq-smart-queue.vercel.app%2Ff43e791b2ffb14edf&relation=opener&frame=f6ddd223e85ffa207"
+    r = client.post("/api/settings/whatsapp/connect", json={**CONNECT, "redirect_uri": sdk}, headers=auth(owner))
+    assert r.status_code == 200, r.text
+    assert [c[2]["redirect_uri"] for c in calls if c[1] == "oauth/access_token"] == [sdk]
+
+
 def test_only_metas_own_redirect_address_is_accepted(client, owner, fake_graph):
-    for bad in ("https://evil.example/x/connect/xd_arbiter/?version=46", "https://staticxx.facebook.com/other"):
+    for bad in ("https://evil.example/x/connect/xd_arbiter/?version=46", "https://staticxx.facebook.com/other",
+                "https://staticxx.facebook.com/x/connect/xd_arbiter/?version=46#cb=1<script>"):
         r = client.post("/api/settings/whatsapp/connect", json={**CONNECT, "redirect_uri": bad}, headers=auth(owner))
         assert r.status_code == 422
 
