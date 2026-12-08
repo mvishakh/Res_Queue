@@ -45,6 +45,10 @@ export function LoginPage() {
           </form>
         </Card>
         <p className="mt-6 text-center text-xs text-ink-muted">Accounts are created by the restaurant owner.</p>
+        <p className="mt-4 text-center text-xs text-ink-muted">
+          Smart Queue is operated by NNUTS Media, Chennai ·{' '}
+          <a href="/privacy" className="underline hover:text-ink">Privacy</a>
+        </p>
       </div>
     </div>
   )
